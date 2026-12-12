@@ -46,32 +46,45 @@ local function FormatMoney(copper)
     return c .. "c"
 end
 
+local function SourceEntries(rank)
+    local entries = {}
+    if rank.npc_ids then
+        for _, id in ipairs(rank.npc_ids) do
+            local npc = BCPns.NPCs and BCPns.NPCs[id]
+            if npc then
+                local level
+                if npc.min and npc.max and npc.min ~= npc.max then
+                    level = string.format("lv %d-%d", npc.min, npc.max)
+                elseif npc.min then
+                    level = string.format("lv %d", npc.min)
+                end
+                entries[#entries + 1] = {
+                    name = npc.name,
+                    level = level,
+                    text = npc.name .. (level and (" (" .. level .. ")") or ""),
+                    min = npc.min or 999,
+                }
+            end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.min ~= b.min then return a.min < b.min end
+        return a.name < b.name
+    end)
+    return entries
+end
+
+-- Returns: display text, number of extra beasts, all beast entries.
 local function SourceText(ability, rank)
     if rank.trainer_cost then
         return "Pet Trainer (" .. FormatMoney(rank.trainer_cost) .. ")"
     end
+    local entries = SourceEntries(rank)
+    if #entries > 0 then
+        return "Tame: " .. entries[1].text, #entries - 1, entries
+    end
     if rank.npc_ids and #rank.npc_ids > 0 then
-        local entries = {}
-        for _, id in ipairs(rank.npc_ids) do
-            local npc = BCPns.NPCs and BCPns.NPCs[id]
-            if npc then
-                local lvl = ""
-                if npc.min and npc.max and npc.min ~= npc.max then
-                    lvl = string.format(" (lv %d-%d)", npc.min, npc.max)
-                elseif npc.min then
-                    lvl = string.format(" (lv %d)", npc.min)
-                end
-                entries[#entries + 1] = { text = npc.name .. lvl, min = npc.min or 999, name = npc.name }
-            end
-        end
-        table.sort(entries, function(a, b)
-            if a.min ~= b.min then return a.min < b.min end
-            return a.name < b.name
-        end)
-        if #entries == 0 then return "Unknown source" end
-        local text = "Tame: " .. entries[1].text
-        if #entries > 1 then text = text .. ", +" .. (#entries - 1) .. " more" end
-        return text
+        return "Unknown source"
     end
     if ability.trainer then return "Pet Trainer" end
     return "Unknown source"
@@ -169,7 +182,7 @@ local familyFilter = nil    -- nil = all families, "mypet", or a family name
 local markMode = false
 
 local ROW_W, ROW_H = 844, 34
-local NAME_W, STATUS_W = 400, 380
+local NAME_W, STATUS_W = 360, 420
 local FONT, FONT_SIZE = "Fonts\\FRIZQT__.TTF", 15
 
 -- Widgets differ per client: Buttons have GetFontString, EditBoxes only SetFont.
@@ -201,6 +214,16 @@ local function CloseAllDropdowns()
 end
 BCPns.CloseDropdowns = CloseAllDropdowns
 
+local function EnsureCatcher()
+    if not dropdownCatcher then
+        dropdownCatcher = CreateFrame("Button", nil, UIParent)
+        dropdownCatcher:SetAllPoints(UIParent)
+        dropdownCatcher:SetFrameStrata("FULLSCREEN")
+        dropdownCatcher:SetScript("OnClick", CloseAllDropdowns)
+    end
+    return dropdownCatcher
+end
+
 local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getValue, setValue)
     -- Long lists split into columns so the popup never runs off-screen.
     local columns = math.max(1, math.ceil(#items / 10))
@@ -226,9 +249,9 @@ local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getV
         if not menu then
             menu = Boxed(UIParent, menuW, 40)
             menu:SetFrameStrata("FULLSCREEN_DIALOG")
-            openDropdowns[menu] = true
             menu:SetScript("OnHide", function(self) openDropdowns[self] = nil end)
         end
+        openDropdowns[menu] = true
         local height = perCol * 28 + 8
         menu:SetHeight(height)
         menu:ClearAllPoints()
@@ -275,22 +298,79 @@ local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getV
 
     btn:SetScript("OnClick", function()
         local wasOpen = menu and menu:IsShown()
-        if not dropdownCatcher then
-            dropdownCatcher = CreateFrame("Button", nil, UIParent)
-            dropdownCatcher:SetAllPoints(UIParent)
-            dropdownCatcher:SetFrameStrata("FULLSCREEN")
-            dropdownCatcher:SetScript("OnClick", CloseAllDropdowns)
-        end
+        local catcher = EnsureCatcher()
         CloseAllDropdowns()
         if not wasOpen then
             BuildMenu()
-            dropdownCatcher:Show()
+            catcher:Show()
             menu:Show()
         end
     end)
 
     return btn
 end
+
+-- Popup listing every beast that teaches a rank (opened from "+N more").
+local mobMenu, mobTitle, mobRows, mobTexts
+
+local function ShowMobList(anchor, title, mobs)
+    CloseAllDropdowns()
+    local catcher = EnsureCatcher()
+
+    local rowW, rowsPerCol = 330, 12
+    local columns = math.max(1, math.ceil(#mobs / rowsPerCol))
+    local perCol = math.ceil(#mobs / columns)
+    local menuW = rowW * columns + 16 + (columns - 1) * 8
+    local menuH = 30 + perCol * 28 + 6
+
+    if not mobMenu then
+        mobMenu = Boxed(UIParent, menuW, menuH)
+        mobMenu:SetFrameStrata("FULLSCREEN_DIALOG")
+        mobMenu:SetScript("OnHide", function(self) openDropdowns[self] = nil end)
+        mobTitle = mobMenu:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        mobTitle:SetFont(FONT, 14, "OUTLINE")
+        mobTitle:SetPoint("TOPLEFT", mobMenu, "TOPLEFT", 8, -6)
+        mobTitle:SetTextColor(1, 0.84, 0.25)
+        mobRows, mobTexts = {}, {}
+    end
+    openDropdowns[mobMenu] = true
+    mobMenu:SetSize(menuW, menuH)
+    mobTitle:SetText(title)
+    mobMenu:ClearAllPoints()
+    local bottom = anchor.GetBottom and anchor:GetBottom()
+    if type(bottom) == "number" and (bottom - menuH) < 8 then
+        mobMenu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 2)
+    else
+        mobMenu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+    end
+
+    for i, mob in ipairs(mobs) do
+        local row = mobRows[i]
+        if not row then
+            row = CreateFrame("Button", nil, mobMenu)
+            row:SetSize(rowW, 26)
+            local hl = row:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(row)
+            hl:SetColorTexture(1, 1, 1, 0.12)
+            local t = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+            t:SetFont(FONT, 14, "")
+            t:SetPoint("LEFT", row, "LEFT", 6, 0)
+            mobTexts[row] = t
+            mobRows[i] = row
+            row:SetScript("OnClick", function() CloseAllDropdowns() end)
+        end
+        mobTexts[row]:SetText(mob.name .. (mob.level and ("  (" .. mob.level .. ")") or ""))
+        local col = math.floor((i - 1) / perCol)
+        local rowNo = (i - 1) % perCol
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", mobMenu, "TOPLEFT", 8 + col * (rowW + 8), -30 - rowNo * 28)
+        row:Show()
+    end
+    for i = #mobs + 1, #mobRows do mobRows[i]:Hide() end
+    catcher:Show()
+    mobMenu:Show()
+end
+BCPns.ShowMobList = ShowMobList
 
 local function BuildRows()
     local function MakeRow(parent)
@@ -350,7 +430,40 @@ local function BuildRows()
             GameTooltip:Show()
         end)
         hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        return { frame = row, icon = icon, name = name, status = status }
+
+        -- "+N more": clickable link that lists every source beast.
+        local more = CreateFrame("Button", nil, row)
+        more:SetSize(104, ROW_H - 8)
+        more:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        local moreText = more:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        moreText:SetFont(FONT, FONT_SIZE, "")
+        moreText:SetPoint("RIGHT", more, "RIGHT", -2, 0)
+        moreText:SetTextColor(0.3, 0.9, 0.85)
+        more:SetScript("OnEnter", function(self)
+            moreText:SetTextColor(1, 0.84, 0.25)
+            local d = rowData[row]
+            if d and d.mobs and #d.mobs > 0 then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(d.ability.name .. " — Rank " .. d.rankNo .. " of " .. #d.ability.ranks,
+                    1, 0.84, 0.25)
+                GameTooltip:AddLine("Click to list all " .. #d.mobs .. " beasts that teach this rank.",
+                    1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        more:SetScript("OnLeave", function()
+            moreText:SetTextColor(0.3, 0.9, 0.85)
+            GameTooltip:Hide()
+        end)
+        more:SetScript("OnClick", function()
+            local d = rowData[row]
+            if d and d.mobs and #d.mobs > 0 then
+                ShowMobList(more, d.ability.name .. " — Rank " .. d.rankNo .. " of " .. #d.ability.ranks, d.mobs)
+            end
+        end)
+        more:Hide()
+
+        return { frame = row, icon = icon, name = name, status = status, more = more, moreText = moreText }
     end
     return MakeRow
 end
@@ -438,12 +551,15 @@ local function BuildDisplayList()
                 end
             end
             if pass then
+                local source, extra, mobs = SourceText(ability, rank)
                 list[#list + 1] = {
                     ability = ability, rank = rank, rankNo = rankNo, spell_id = spellId,
                     known = known, verified = verified, famOk = famOk,
                     petKnows = petKnows[spellId] == true,
                     canTeachNow = canTeachNow,
-                    source = SourceText(ability, rank),
+                    source = source,
+                    extra = extra,
+                    mobs = mobs,
                     beastNames = SourceBeastNames(rank),
                 }
             end
@@ -493,9 +609,29 @@ function Refresh()
             local text = d.canTeachNow and "KNOWN — teach to your pet now" or "KNOWN — you can teach it"
             row.status:SetText(GOLD .. text .. "|r")
             row.status:SetTextColor(1, 0.84, 0.25)
+            row.more:Hide()
+            row.status:ClearAllPoints()
+            row.status:SetPoint("RIGHT", row.frame, "RIGHT", -10, 0)
+            row.status:SetWidth(STATUS_W)
         else
             row.status:SetText(GREY .. d.source .. "|r")
             row.status:SetTextColor(0.65, 0.65, 0.65)
+            if d.extra and d.extra > 0 and d.mobs and #d.mobs > 0 then
+                row.moreText:SetText("+" .. d.extra .. " more v")
+                local w = 104
+                local ok, sw = pcall(row.moreText.GetStringWidth, row.moreText)
+                if ok and type(sw) == "number" then w = math.max(80, sw + 14) end
+                row.more:SetWidth(w)
+                row.more:Show()
+                row.status:ClearAllPoints()
+                row.status:SetPoint("RIGHT", row.more, "LEFT", -6, 0)
+                row.status:SetWidth(math.max(120, STATUS_W - w - 6))
+            else
+                row.more:Hide()
+                row.status:ClearAllPoints()
+                row.status:SetPoint("RIGHT", row.frame, "RIGHT", -10, 0)
+                row.status:SetWidth(STATUS_W)
+            end
         end
         y = y - ROW_H
     end

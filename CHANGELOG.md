@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Source column: when several beasts teach a rank, ", +N more" is now a clickable teal **+N more v** link that opens a popup listing every source beast with its level (multi-column for long lists); status column widened to fit.
+- Fixed dropdowns/menus not closing on an outside click after being reopened.
 - Family filter is now a dropdown (All families / My pet's family / any family), replacing the click-to-cycle button; long dropdowns flip upward when they would run off-screen.
 - Renamed to **Bears Check Pets**: repo/addon folder and TOC are `Bears-Check-Pets`, window/tooltip title is "Bears Check Pets", SavedVariables is `BearsCheckPetsDB`, and commands are now `/bcp`, `/bearscheckpets`, `/checkpets`. GitHub repo renamed to `N6REJ/Bears-Check-Pets`.
 - Forever only, explicitly: TOC declares `AllowLoadGameType: camelot, forever` and `ExcludeLoadGameType: standard, classic`; a runtime `IsForever()` guard makes the addon inert on other clients (single notice at login, slash commands refuse).
