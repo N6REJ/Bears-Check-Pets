@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Family filter is now a dropdown (All families / My pet's family / any family), replacing the click-to-cycle button; long dropdowns flip upward when they would run off-screen.
 - Renamed to **Bears Check Pets**: repo/addon folder and TOC are `Bears-Check-Pets`, window/tooltip title is "Bears Check Pets", SavedVariables is `BearsCheckPetsDB`, and commands are now `/bcp`, `/bearscheckpets`, `/checkpets`. GitHub repo renamed to `N6REJ/Bears-Check-Pets`.
 - Forever only, explicitly: TOC declares `AllowLoadGameType: camelot, forever` and `ExcludeLoadGameType: standard, classic`; a runtime `IsForever()` guard makes the addon inert on other clients (single notice at login, slash commands refuse).
 - Source filter is now a real dropdown (All sources / Tame to learn / Pet trainer).
@@ -10,7 +11,7 @@
 - Fixed window-open error on Forever: FontStrings have no `RegisterForDrag` (the invisible header drag strip handles dragging instead); row/filter data moved off frame userdata into side tables.
 - Fixed load error on Forever: `LEARNED_SPELL_IN_TAB` is not a known event there (it aborted the rest of core.lua, including slash commands). All event registrations are now pcall-wrapped.
 - Added `/checkpets` as an alias for `/bcp`.
-- Searchable/filterable skill list: search matches skill name, rank text, pet family, and source beasts; added Source picker (tame-to-learn vs pet-trainer ranks) and Family picker (all / my pet / specific family), plus a "Showing N" count in the header.
+- Searchable/filterable skill list: search matches skill name, rank text, pet family, and source beasts; added Source and Family dropdowns, plus a "Showing N" count in the header.
 - Movable window (drag the header/title bar; double-click title to recenter) and movable minimap button, both with remembered positions; `/bcp resetpos` resets both.
 - Initial release: checker window comparing every available Hunter pet skill rank against the ranks you have learned (gold = learned, teachable via Beast Training), with All / Can teach now / Not learned yet / My pet's family filters, search, and per-rank tooltips (source beasts, trainer price, pet level, training points).
 - Big center-screen "YOU LEARNED A NEW PET SKILL" banner (huge letters) whenever you learn a rank live, queued one at a time; `/bcp banner on|off` toggles it.

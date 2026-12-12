@@ -202,6 +202,10 @@ end
 BCPns.CloseDropdowns = CloseAllDropdowns
 
 local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getValue, setValue)
+    -- Long lists split into columns so the popup never runs off-screen.
+    local columns = math.max(1, math.ceil(#items / 10))
+    local perCol = math.ceil(#items / columns)
+    local menuW = width * columns + 16 + (columns - 1) * 8
     local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
     btn:SetSize(width, 26)
     btn:SetPoint("TOPLEFT", parent, "TOPLEFT", anchorX, anchorY)
@@ -220,13 +224,22 @@ local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getV
     local menu, rows, rowText = nil, {}, {}
     local function BuildMenu()
         if not menu then
-            menu = Boxed(UIParent, width + 16, 40)
+            menu = Boxed(UIParent, menuW, 40)
             menu:SetFrameStrata("FULLSCREEN_DIALOG")
-            menu:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
             openDropdowns[menu] = true
             menu:SetScript("OnHide", function(self) openDropdowns[self] = nil end)
         end
-        menu:SetHeight(#items * 28 + 8)
+        local height = perCol * 28 + 8
+        menu:SetHeight(height)
+        menu:ClearAllPoints()
+        -- Open downward unless the list would run off the bottom of the screen,
+        -- in which case flip above the button.
+        local bottom = btn.GetBottom and btn:GetBottom()
+        if type(bottom) == "number" and (bottom - height) < 8 then
+            menu:SetPoint("BOTTOMLEFT", btn, "TOPLEFT", 0, 2)
+        else
+            menu:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
+        end
 
         for i, item in ipairs(items) do
             local row = rows[i]
@@ -243,7 +256,9 @@ local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getV
                 rows[i] = row
             end
             row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -4 - (i - 1) * 28)
+            local col = math.floor((i - 1) / perCol)
+            local rowNo = (i - 1) % perCol
+            row:SetPoint("TOPLEFT", menu, "TOPLEFT", 8 + col * (width + 8), -4 - rowNo * 28)
             local selected = getValue() == item.value
             rowText[row]:SetText((selected and GOLD or WHITE) .. item.label .. "|r")
             row:SetScript("OnClick", function()
@@ -622,40 +637,28 @@ local function BuildUI()
     note:SetText("Train at a pet trainer / Beast Training to teach a golden rank to your pet.")
     note:SetTextColor(0.65, 0.65, 0.65)
 
-    -- Source: real dropdown. Family picker stays a cycle button.
-    local sourceButton = MakeDropdown(frame, 210, 14, -158, "Source: ", {
+    -- Source + family dropdowns.
+    MakeDropdown(frame, 210, 14, -158, "Source: ", {
         { value = "all", label = "All sources" },
         { value = "tame", label = "Tame to learn" },
         { value = "trainer", label = "Pet trainer" },
     }, function() return sourceFilter end, function(v) sourceFilter = v end)
 
-    local familyButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    familyButton:SetSize(280, 26)
-    familyButton:SetPoint("LEFT", sourceButton, "RIGHT", 10, 0)
-    SetFontSafe(familyButton, 14)
-    local familyNames = { nil } -- nil = all families, then "mypet", then A-Z below
+    local familyItems = {
+        { value = "", label = "All families" },
+        { value = "mypet", label = "My pet's family" },
+    }
     do
-        familyNames[#familyNames + 1] = "mypet"
         local fams = {}
         for name in pairs(BCPns.TameableFamilies or {}) do fams[#fams + 1] = name end
         table.sort(fams)
-        for _, name in ipairs(fams) do familyNames[#familyNames + 1] = name end
+        for _, name in ipairs(fams) do
+            familyItems[#familyItems + 1] = { value = name, label = name }
+        end
     end
-    local familyIndex = 1
-    local function UpdateFamilyButton()
-        local label = "All families"
-        if familyFilter == "mypet" then label = "My pet's family"
-        elseif familyFilter then label = familyFilter end
-        familyButton:SetText("Family: " .. label)
-    end
-    familyButton:SetScript("OnClick", function()
-        familyIndex = familyIndex + 1
-        if familyIndex > #familyNames then familyIndex = 1 end
-        familyFilter = familyNames[familyIndex]
-        UpdateFamilyButton()
-        Refresh()
-    end)
-    UpdateFamilyButton()
+    MakeDropdown(frame, 280, 234, -158, "Family: ", familyItems,
+        function() return familyFilter or "" end,
+        function(v) familyFilter = (v ~= "" and v) or nil end)
 
     -- Persistent checkboxes: hide learned ranks, and hide lower learned ranks.
     local function MakeCheck(x, label, tip, get, set)
