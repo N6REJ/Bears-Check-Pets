@@ -1,10 +1,10 @@
--- ui.lua: checker window + the big YOU LEARNED banner for Bears Do They Know This?
+-- ui.lua: checker window + the big YOU LEARNED banner for Bears Check Pets
 -- One row per pet skill rank: gold when YOU have learned it (so you can teach it
 -- to a pet), plain when you still need to learn it, with where to get it.
 
-local _, BDTK = ...
-local BDTKns = BDTK
-_G.BDTK = BDTKns
+local _, BCP = ...
+local BCPns = BCP
+_G.BCP = BCPns
 
 local GOLD = "|cffffd700"
 local TEAL = "|cff2fd5c5"
@@ -30,7 +30,7 @@ end
 local function SpellIcon(spellId)
     if spellId and C_Spell and C_Spell.GetSpellTexture then
         local ok, tex = pcall(C_Spell.GetSpellTexture, spellId)
-        tex = ok and BDTKns.Plain(tex)
+        tex = ok and BCPns.Plain(tex)
         if tex then return tex end
     end
     return "Interface\\Icons\\INV_Misc_QuestionMark"
@@ -53,7 +53,7 @@ local function SourceText(ability, rank)
     if rank.npc_ids and #rank.npc_ids > 0 then
         local entries = {}
         for _, id in ipairs(rank.npc_ids) do
-            local npc = BDTKns.NPCs and BDTKns.NPCs[id]
+            local npc = BCPns.NPCs and BCPns.NPCs[id]
             if npc then
                 local lvl = ""
                 if npc.min and npc.max and npc.min ~= npc.max then
@@ -81,7 +81,7 @@ local function SourceBeastNames(rank)
     local names = {}
     if rank.npc_ids then
         for _, id in ipairs(rank.npc_ids) do
-            local npc = BDTKns.NPCs and BDTKns.NPCs[id]
+            local npc = BCPns.NPCs and BCPns.NPCs[id]
             if npc then names[#names + 1] = npc.name end
         end
     end
@@ -147,7 +147,7 @@ local function BuildBanner()
     banner:Hide()
 end
 
-function BDTKns.ShowLearnBanner(ability, rank, rankNo)
+function BCPns.ShowLearnBanner(ability, rank, rankNo)
     BuildBanner()
     local sub = ability.name
     if rankNo then sub = ability.name .. " — Rank " .. rankNo .. " of " .. #ability.ranks end
@@ -158,41 +158,154 @@ end
 
 -- ---------------------------------------------------------------- main window
 local frame, summary, scrollChild, searchBox, markButton
+local hideKnownCB, hideKnownBelowCB
 local rows = {}
+local rowData = {} -- [row frame] = display entry (frames may not accept fields)
 local filterButtons = {}
+local filterLabels = {}
 local activeFilter = "all"
 local sourceFilter = "all" -- "all" | "tame" | "trainer"
 local familyFilter = nil    -- nil = all families, "mypet", or a family name
 local markMode = false
 
-local ROW_H = 28
+local ROW_W, ROW_H = 844, 34
+local NAME_W, STATUS_W = 400, 380
+local FONT, FONT_SIZE = "Fonts\\FRIZQT__.TTF", 15
+
+-- Widgets differ per client: Buttons have GetFontString, EditBoxes only SetFont.
+-- This tries GetFontString first, then falls back to SetFont, all pcall-guarded.
+local function SetFontSafe(obj, size, flags)
+    if not obj then return end
+    flags = flags or ""
+    if obj.GetFontString then
+        local ok, fs = pcall(obj.GetFontString, obj)
+        if ok and fs and fs.SetFont then
+            local done = pcall(fs.SetFont, fs, FONT, size, flags)
+            if done then return end
+        end
+    end
+    if obj.SetFont then pcall(obj.SetFont, obj, FONT, size, flags) end
+end
+
+-- ---------------------------------------------------------------- dropdowns
+-- Small self-contained dropdown (a button plus a popup list). Built by hand so
+-- it does not depend on UIDropDownMenuTemplate, which differs per client.
+local openDropdowns = {}
+local dropdownCatcher
+
+local Refresh -- forward declaration: dropdowns call it, defined below.
+
+local function CloseAllDropdowns()
+    for menu in pairs(openDropdowns) do menu:Hide() end
+    if dropdownCatcher then dropdownCatcher:Hide() end
+end
+BCPns.CloseDropdowns = CloseAllDropdowns
+
+local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getValue, setValue)
+    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    btn:SetSize(width, 26)
+    btn:SetPoint("TOPLEFT", parent, "TOPLEFT", anchorX, anchorY)
+    SetFontSafe(btn, 14)
+    local arrow = btn:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    arrow:SetFont(FONT, 12, "")
+    arrow:SetPoint("RIGHT", btn, "RIGHT", -8, 0)
+    arrow:SetText("v")
+
+    local current = nil
+    for _, item in ipairs(items) do
+        if item.value == getValue() then current = item end
+    end
+    btn:SetText(prefix .. (current and current.label or items[1].label))
+
+    local menu, rows, rowText = nil, {}, {}
+    local function BuildMenu()
+        if not menu then
+            menu = Boxed(UIParent, width + 16, 40)
+            menu:SetFrameStrata("FULLSCREEN_DIALOG")
+            menu:SetPoint("TOPLEFT", btn, "BOTTOMLEFT", 0, -2)
+            openDropdowns[menu] = true
+            menu:SetScript("OnHide", function(self) openDropdowns[self] = nil end)
+        end
+        menu:SetHeight(#items * 28 + 8)
+
+        for i, item in ipairs(items) do
+            local row = rows[i]
+            if not row then
+                row = CreateFrame("Button", nil, menu)
+                row:SetSize(width, 26)
+                local hl = row:CreateTexture(nil, "HIGHLIGHT")
+                hl:SetAllPoints(row)
+                hl:SetColorTexture(1, 1, 1, 0.15)
+                local t = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+                t:SetFont(FONT, 14, "")
+                t:SetPoint("LEFT", row, "LEFT", 6, 0)
+                rowText[row] = t
+                rows[i] = row
+            end
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -4 - (i - 1) * 28)
+            local selected = getValue() == item.value
+            rowText[row]:SetText((selected and GOLD or WHITE) .. item.label .. "|r")
+            row:SetScript("OnClick", function()
+                setValue(item.value)
+                btn:SetText(prefix .. item.label)
+                CloseAllDropdowns()
+                Refresh()
+            end)
+            row:Show()
+        end
+        for i = #items + 1, #rows do rows[i]:Hide() end
+        menu:Show()
+    end
+
+    btn:SetScript("OnClick", function()
+        local wasOpen = menu and menu:IsShown()
+        if not dropdownCatcher then
+            dropdownCatcher = CreateFrame("Button", nil, UIParent)
+            dropdownCatcher:SetAllPoints(UIParent)
+            dropdownCatcher:SetFrameStrata("FULLSCREEN")
+            dropdownCatcher:SetScript("OnClick", CloseAllDropdowns)
+        end
+        CloseAllDropdowns()
+        if not wasOpen then
+            BuildMenu()
+            dropdownCatcher:Show()
+            menu:Show()
+        end
+    end)
+
+    return btn
+end
 
 local function BuildRows()
     local function MakeRow(parent)
-        local row = Boxed(parent, 604, ROW_H - 2)
+        local row = Boxed(parent, ROW_W, ROW_H - 2)
         row:SetBackdropBorderColor(0.35, 0.35, 0.35, 0.6)
         local icon = row:CreateTexture(nil, "ARTWORK")
-        icon:SetSize(22, 22)
-        icon:SetPoint("LEFT", row, "LEFT", 4, 0)
+        icon:SetSize(24, 24)
+        icon:SetPoint("LEFT", row, "LEFT", 5, 0)
         local name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        name:SetPoint("LEFT", icon, "RIGHT", 8, 0)
-        name:SetWidth(270)
+        name:SetFont(FONT, FONT_SIZE, "")
+        name:SetPoint("LEFT", icon, "RIGHT", 10, 0)
+        name:SetWidth(NAME_W)
         name:SetJustifyH("LEFT")
         local status = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        status:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-        status:SetWidth(270)
+        status:SetFont(FONT, FONT_SIZE, "")
+        status:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        status:SetWidth(STATUS_W)
         status:SetJustifyH("RIGHT")
         local hit = CreateFrame("Button", nil, row)
         hit:SetAllPoints(row)
         hit:SetScript("OnClick", function()
-            if not markMode or not row.data then return end
-            local spellId = row.data.spell_id
-            if BDTKns.IsVerified(spellId) then return end
-            BDTKns.SetMarked(spellId, not BDTKns.IsKnown(spellId))
-            BDTKns.RefreshUI()
+            local d = rowData[row]
+            if not markMode or not d then return end
+            local spellId = d.spell_id
+            if BCPns.IsVerified(spellId) then return end
+            BCPns.SetMarked(spellId, not BCPns.IsKnown(spellId))
+            BCPns.RefreshUI()
         end)
         hit:SetScript("OnEnter", function(self)
-            local d = row.data
+            local d = rowData[row]
             if not d then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(d.ability.name .. " — Rank " .. d.rankNo .. " of " .. #d.ability.ranks, 1, 0.84, 0.25)
@@ -237,31 +350,52 @@ end
 
 local function BuildDisplayList()
     local list = {}
-    local petFamily = BDTKns.PetFamily()
-    local petLevel = BDTKns.PetLevel()
-    local petKnows = BDTKns.PetKnownRanks()
+    local petFamily = BCPns.PetFamily()
+    local petLevel = BCPns.PetLevel()
+    local petKnows = BCPns.PetKnownRanks()
     local query = searchBox and searchBox:GetText():lower() or ""
     if query == "" then query = nil end
 
     local abilities = {}
-    for _, ability in pairs(BDTKns.AllAbilities()) do
+    for _, ability in pairs(BCPns.AllAbilities()) do
         if not ability.attack_speed then abilities[#abilities + 1] = ability end
     end
     table.sort(abilities, function(a, b) return a.name < b.name end)
+
+    -- Highest learned rank per ability, for "Hide known below current".
+    local highestKnown = {}
+    for _, ability in ipairs(abilities) do
+        local best = 0
+        for i, rank in ipairs(ability.ranks) do
+            local rn = rank.rank or i
+            if rank.spell_id and rn > best and BCPns.IsKnown(rank.spell_id) then best = rn end
+        end
+        highestKnown[ability] = best
+    end
+    local db = BCPns.DB or {}
 
     for _, ability in ipairs(abilities) do
         for i, rank in ipairs(ability.ranks) do
             local rankNo = rank.rank or i
             local spellId = rank.spell_id
-            local known = spellId and BDTKns.IsKnown(spellId) or false
-            local verified = spellId and BDTKns.IsVerified(spellId) or false
-            local famOk = BDTKns.FamilyCanLearn(ability, petFamily)
+            local known = spellId and BCPns.IsKnown(spellId) or false
+            local verified = spellId and BCPns.IsVerified(spellId) or false
+            local famOk = BCPns.FamilyCanLearn(ability, petFamily)
             local lvlOk = (petLevel == nil) or ((rank.pet_level or 1) <= petLevel)
             local canTeachNow = known and famOk and lvlOk
             local pass = true
             if activeFilter == "teach" then pass = canTeachNow
             elseif activeFilter == "missing" then pass = not known
             elseif activeFilter == "family" then pass = famOk
+            end
+            -- Hide-known options (persistent checkboxes).
+            if pass and known then
+                if db.hideKnown then
+                    pass = false
+                elseif db.hideKnownBelow and rankNo < (highestKnown[ability] or 0) then
+                    -- Keep the best rank you know; drop the lower learned ranks.
+                    pass = false
+                end
             end
             -- Source filter: tame-to-learn vs pet-trainer ranks.
             if pass and sourceFilter ~= "all" then
@@ -272,7 +406,7 @@ local function BuildDisplayList()
             -- Family picker: nil = all, "mypet", or a specific family name.
             if pass and familyFilter ~= nil then
                 local want = familyFilter == "mypet" and petFamily or familyFilter
-                if want and not BDTKns.FamilyCanLearn(ability, want) then pass = false end
+                if want and not BCPns.FamilyCanLearn(ability, want) then pass = false end
             end
             if pass and query then
                 -- Match ability name, "name rank N", families, and source beasts,
@@ -303,13 +437,13 @@ local function BuildDisplayList()
     return list
 end
 
-local function Refresh()
+function Refresh()
     if not frame or not frame:IsShown() then return end
     local list = BuildDisplayList()
 
-    local petFamily = BDTKns.PetFamily()
-    local petLevel = BDTKns.PetLevel()
-    local total, spent = BDTKns.PetTrainingPoints()
+    local petFamily = BCPns.PetFamily()
+    local petLevel = BCPns.PetLevel()
+    local total, spent = BCPns.PetTrainingPoints()
     local petText = "no pet"
     if petFamily then
         petText = petFamily .. (petLevel and (" (Lv " .. petLevel .. ")") or "")
@@ -319,19 +453,19 @@ local function Refresh()
     local pointsText = ""
     if total then pointsText = string.format("  •  Training points: %d spent / %d total", spent or 0, total) end
 
-    if BDTKns.IsHunter() then
+    if BCPns.IsHunter() then
         summary:SetText(string.format("You know %s%d|r of %d pet skill ranks  •  Pet: %s%s  •  Showing: %d",
-            TEAL, BDTKns.KnownCount(), BDTKns.TotalRanks(), petText, pointsText, #list))
+            TEAL, BCPns.KnownCount(), BCPns.TotalRanks(), petText, pointsText, #list))
     else
         local _, token = UnitClass("player")
-        summary:SetText("Hunter pet skills — you are a " .. tostring(BDTKns.Plain(token) or "?") ..
+        summary:SetText("Hunter pet skills — you are a " .. tostring(BCPns.Plain(token) or "?") ..
             ". Ranks below are what a Hunter can learn.")
     end
 
     local y = -2
     for i, d in ipairs(list) do
         local row = GetRow(i)
-        row.data = d
+        rowData[row.frame] = d
         row.frame:ClearAllPoints()
         row.frame:SetPoint("TOPLEFT", scrollChild, "TOPLEFT", 0, y)
         row.frame:Show()
@@ -352,23 +486,23 @@ local function Refresh()
     end
     for i = #list + 1, #rows do
         rows[i].frame:Hide()
-        rows[i].data = nil
+        rowData[rows[i].frame] = nil
     end
     scrollChild:SetHeight(math.max(1, -y))
 end
-BDTKns.RefreshUI = Refresh
+BCPns.RefreshUI = Refresh
 
 local function SetFilter(key)
     activeFilter = key
     for k, btn in pairs(filterButtons) do
         if btn.SetButtonState then btn:SetButtonState(k == key and "Pushed" or "Normal") end
-        btn:SetText((k == key and GOLD or "") .. btn.label .. (k == key and "|r" or ""))
+        btn:SetText((k == key and GOLD or "") .. (filterLabels[k] or "") .. (k == key and "|r" or ""))
     end
     Refresh()
 end
 
 local function SaveWindowPos()
-    local db = BDTKns.DB
+    local db = BCPns.DB
     if not db or not frame then return end
     local p, relTo, rp, x, y = frame:GetPoint()
     if not p then return end
@@ -387,14 +521,14 @@ local function ResetWindowPos()
     if not frame then return end
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    local db = BDTKns.DB
+    local db = BCPns.DB
     if db then db.windowPos = nil end
 end
-BDTKns.ResetWindowPos = ResetWindowPos
+BCPns.ResetWindowPos = ResetWindowPos
 
 local function BuildUI()
     if frame then return end
-    frame = Boxed(UIParent, 640, 480)
+    frame = Boxed(UIParent, 900, 710)
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)
@@ -407,39 +541,40 @@ local function BuildUI()
     frame:SetScript("OnDragStart", dragStart)
     frame:SetScript("OnDragStop", dragStop)
     frame:SetFrameStrata("MEDIUM")
+    frame:SetScript("OnHide", function() CloseAllDropdowns() end)
 
     local title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -10)
-    title:SetText("Bears Do They Know This?")
+    title:SetFont("Fonts\\FRIZQT__.TTF", 22, "OUTLINE")
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -12)
+    title:SetText("Bears Check Pets")
     title:SetTextColor(1, 0.84, 0.25)
-    title:EnableMouse(true)
-    title:RegisterForDrag("LeftButton")
-    title:SetScript("OnDragStart", dragStart)
-    title:SetScript("OnDragStop", dragStop)
-    title:SetScript("OnDoubleClick", ResetWindowPos)
+    -- FontStrings have no RegisterForDrag on this client; the drag strip
+    -- below covers the title area and handles dragging/double-click reset.
 
     -- Invisible drag handle across the header: child widgets (scroll frame,
     -- buttons) cover most of the frame, so dragging the frame itself rarely
     -- fires. Created before the close button so the close button stays on top.
     local dragStrip = CreateFrame("Button", nil, frame)
     dragStrip:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    dragStrip:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -36, 0)
-    dragStrip:SetHeight(38)
+    dragStrip:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -40, 0)
+    dragStrip:SetHeight(50)
     dragStrip:RegisterForDrag("LeftButton")
     dragStrip:SetScript("OnDragStart", dragStart)
     dragStrip:SetScript("OnDragStop", dragStop)
     dragStrip:SetScript("OnDoubleClick", ResetWindowPos)
 
     local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -6)
 
     local sub = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    sub:SetFont(FONT, 15, "")
+    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
     sub:SetText("Gold = you have learned it and can teach it to your pet.")
     sub:SetTextColor(0.8, 0.8, 0.8)
 
     summary = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    summary:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -2)
+    summary:SetFont(FONT, 15, "")
+    summary:SetPoint("TOPLEFT", sub, "BOTTOMLEFT", 0, -4)
 
     local defs = {
         { key = "all", label = "All ranks" },
@@ -447,67 +582,62 @@ local function BuildUI()
         { key = "missing", label = "Not learned yet" },
         { key = "family", label = "My pet's family" },
     }
-    local x = 12
+    local x = 14
     for _, def in ipairs(defs) do
         local b = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-        b:SetSize(118, 22)
-        b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -72)
-        b.label = def.label
+        b:SetSize(142, 28)
+        b:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -88)
+        filterLabels[def.key] = def.label
         b:SetText(def.label)
+        SetFontSafe(b, 14)
         b:SetScript("OnClick", function() SetFilter(def.key) end)
         filterButtons[def.key] = b
-        x = x + 124
+        x = x + 150
     end
 
     searchBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-    searchBox:SetSize(120, 20)
-    searchBox:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -40, -72)
+    searchBox:SetSize(180, 24)
+    searchBox:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -90)
     searchBox:SetAutoFocus(false)
+    SetFontSafe(searchBox, 14)
     searchBox:SetScript("OnTextChanged", function() Refresh() end)
     local searchLabel = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    searchLabel:SetPoint("RIGHT", searchBox, "LEFT", -4, 0)
+    searchLabel:SetFont(FONT, 14, "")
+    searchLabel:SetPoint("RIGHT", searchBox, "LEFT", -6, 0)
     searchLabel:SetText("Search:")
 
     markButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    markButton:SetSize(150, 20)
-    markButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -40, -98)
+    markButton:SetSize(190, 26)
+    markButton:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -44, -124)
     markButton:SetText("Mark-known clicks: Off")
+    SetFontSafe(markButton, 14)
     markButton:SetScript("OnClick", function()
         markMode = not markMode
         markButton:SetText("Mark-known clicks: " .. (markMode and "On" or "Off"))
     end)
 
     local note = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-    note:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -98)
+    note:SetFont(FONT, 13, "")
+    note:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -128)
     note:SetText("Train at a pet trainer / Beast Training to teach a golden rank to your pet.")
     note:SetTextColor(0.65, 0.65, 0.65)
 
-    -- Source + family picker buttons (click to cycle).
-    local sourceButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    sourceButton:SetSize(170, 20)
-    sourceButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -122)
-    local function UpdateSourceButton()
-        local label = sourceFilter == "tame" and "Tame to learn"
-            or sourceFilter == "trainer" and "Pet trainer" or "All sources"
-        sourceButton:SetText("Source: " .. label)
-    end
-    sourceButton:SetScript("OnClick", function()
-        if sourceFilter == "all" then sourceFilter = "tame"
-        elseif sourceFilter == "tame" then sourceFilter = "trainer"
-        else sourceFilter = "all" end
-        UpdateSourceButton()
-        Refresh()
-    end)
-    UpdateSourceButton()
+    -- Source: real dropdown. Family picker stays a cycle button.
+    local sourceButton = MakeDropdown(frame, 210, 14, -158, "Source: ", {
+        { value = "all", label = "All sources" },
+        { value = "tame", label = "Tame to learn" },
+        { value = "trainer", label = "Pet trainer" },
+    }, function() return sourceFilter end, function(v) sourceFilter = v end)
 
     local familyButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-    familyButton:SetSize(230, 20)
-    familyButton:SetPoint("LEFT", sourceButton, "RIGHT", 8, 0)
+    familyButton:SetSize(280, 26)
+    familyButton:SetPoint("LEFT", sourceButton, "RIGHT", 10, 0)
+    SetFontSafe(familyButton, 14)
     local familyNames = { nil } -- nil = all families, then "mypet", then A-Z below
     do
         familyNames[#familyNames + 1] = "mypet"
         local fams = {}
-        for name in pairs(BDTKns.TameableFamilies or {}) do fams[#fams + 1] = name end
+        for name in pairs(BCPns.TameableFamilies or {}) do fams[#fams + 1] = name end
         table.sort(fams)
         for _, name in ipairs(fams) do familyNames[#familyNames + 1] = name end
     end
@@ -527,14 +657,56 @@ local function BuildUI()
     end)
     UpdateFamilyButton()
 
+    -- Persistent checkboxes: hide learned ranks, and hide lower learned ranks.
+    local function MakeCheck(x, label, tip, get, set)
+        local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+        cb:SetSize(26, 26)
+        cb:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -186)
+        local text = cb.Text
+        if not text then
+            text = cb:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+            text:SetPoint("LEFT", cb, "RIGHT", 2, 0)
+        end
+        text:SetFont(FONT, 14, "")
+        text:SetText(label)
+        cb:SetChecked(get() and true or false)
+        cb:SetScript("OnClick", function(self)
+            set(self:GetChecked() and true or false)
+            Refresh()
+        end)
+        cb:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(label, 1, 0.84, 0.25)
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        cb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return cb
+    end
+
+    local function HideKnownGet() return (BCPns.DB or {}).hideKnown end
+    local function HideKnownSet(v) BCPns.DB.hideKnown = v end
+    local function HideBelowGet() return (BCPns.DB or {}).hideKnownBelow end
+    local function HideBelowSet(v) BCPns.DB.hideKnownBelow = v end
+
+    hideKnownCB = MakeCheck(14, "Hide known",
+        "Do not list ranks you have already learned.", HideKnownGet, HideKnownSet)
+    hideKnownBelowCB = MakeCheck(170, "Hide known below current",
+        "When you know more than one rank of a skill, hide the lower learned ranks and keep only the highest you know.",
+        HideBelowGet, HideBelowSet)
+    BCPns.RefreshChecks = function()
+        if hideKnownCB then hideKnownCB:SetChecked(HideKnownGet() and true or false) end
+        if hideKnownBelowCB then hideKnownBelowCB:SetChecked(HideBelowGet() and true or false) end
+    end
+
     local sf = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", frame, "TOPLEFT", 10, -150)
-    sf:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -26, 10)
+    sf:SetPoint("TOPLEFT", frame, "TOPLEFT", 12, -224)
+    sf:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -30, 12)
     scrollChild = CreateFrame("Frame", nil, sf)
-    scrollChild:SetSize(604, 10)
+    scrollChild:SetSize(ROW_W, 10)
     sf:SetScrollChild(scrollChild)
 
-    local pos = BDTKns.DB and BDTKns.DB.windowPos
+    local pos = BCPns.DB and BCPns.DB.windowPos
     if pos then
         frame:ClearAllPoints()
         frame:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
@@ -542,8 +714,8 @@ local function BuildUI()
     frame:Hide()
 end
 
-function BDTKns.ToggleUI(filter)
-    BDTKns.InitDB()
+function BCPns.ToggleUI(filter)
+    BCPns.InitDB()
     BuildUI()
     if not makeRow then makeRow = BuildRows() end
     if filter then activeFilter = filter end

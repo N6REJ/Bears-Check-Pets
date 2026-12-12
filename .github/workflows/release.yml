@@ -21,7 +21,7 @@ jobs:
           fetch-depth: 0
       - name: Generate filtered changelog
         run: |
-          project="Bears Do They Know This"
+          project="Bears Check Pets"
           project_github_url="https://github.com/${GITHUB_REPOSITORY}"
           project_timestamp=$(git show --no-patch --format="%at" HEAD)
           changelog_date=$(TZ='' printf "%(%Y-%m-%d)T" "$project_timestamp")

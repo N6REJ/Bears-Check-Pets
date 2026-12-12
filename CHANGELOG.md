@@ -1,11 +1,19 @@
 # Changelog
 
 ## Unreleased
-- Added `/checkpets` as an alias for `/bdtk`.
+- Renamed to **Bears Check Pets**: repo/addon folder and TOC are `Bears-Check-Pets`, window/tooltip title is "Bears Check Pets", SavedVariables is `BearsCheckPetsDB`, and commands are now `/bcp`, `/bearscheckpets`, `/checkpets`. GitHub repo renamed to `N6REJ/Bears-Check-Pets`.
+- Forever only, explicitly: TOC declares `AllowLoadGameType: camelot, forever` and `ExcludeLoadGameType: standard, classic`; a runtime `IsForever()` guard makes the addon inert on other clients (single notice at login, slash commands refuse).
+- Source filter is now a real dropdown (All sources / Tame to learn / Pet trainer).
+- Fixed second window-build error on Forever: `EditBox` has no `GetFontString`; font changes now go through a guarded helper that uses `GetFontString` when present and falls back to `SetFont`.
+- Added persistent checkboxes **Hide known** and **Hide known below current** (keeps only the highest learned rank per skill), with `/bcp hideknown on|off` and `/bcp hidebelow on|off`; window grown to 900x710 to fit the new row.
+- Larger window (900x660) and larger text throughout: 22pt title, 15pt header/summary, 15pt rows on 34px rows (was 28px), 24px icons, bigger buttons/search/filters.
+- Fixed window-open error on Forever: FontStrings have no `RegisterForDrag` (the invisible header drag strip handles dragging instead); row/filter data moved off frame userdata into side tables.
+- Fixed load error on Forever: `LEARNED_SPELL_IN_TAB` is not a known event there (it aborted the rest of core.lua, including slash commands). All event registrations are now pcall-wrapped.
+- Added `/checkpets` as an alias for `/bcp`.
 - Searchable/filterable skill list: search matches skill name, rank text, pet family, and source beasts; added Source picker (tame-to-learn vs pet-trainer ranks) and Family picker (all / my pet / specific family), plus a "Showing N" count in the header.
-- Movable window (drag the header/title bar; double-click title to recenter) and movable minimap button, both with remembered positions; `/bdtk resetpos` resets both.
+- Movable window (drag the header/title bar; double-click title to recenter) and movable minimap button, both with remembered positions; `/bcp resetpos` resets both.
 - Initial release: checker window comparing every available Hunter pet skill rank against the ranks you have learned (gold = learned, teachable via Beast Training), with All / Can teach now / Not learned yet / My pet's family filters, search, and per-rank tooltips (source beasts, trainer price, pet level, training points).
-- Big center-screen "YOU LEARNED A NEW PET SKILL" banner (huge letters) whenever you learn a rank live, queued one at a time; `/bdtk banner on|off` toggles it.
+- Big center-screen "YOU LEARNED A NEW PET SKILL" banner (huge letters) whenever you learn a rank live, queued one at a time; `/bcp banner on|off` toggles it.
 - Learned-rank detection: hunter spell scan (`C_SpellBook.IsSpellKnown`), learned-spell event + "You have learned..." chat line, and Beast Training window reads; per-character SavedVariables.
 - Pet ability/family/source-beast/trainer data derived from TrueshotLodge (MIT, see NOTICE.md), including Forever-only abilities and families.
 - Packaging/CI scaffold based on Bears-Hot-Swap (`.pkgmeta`, `.github`), including the CurseForge stats workflow for project 1868971.

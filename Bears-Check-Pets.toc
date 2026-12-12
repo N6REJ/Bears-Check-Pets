@@ -1,9 +1,11 @@
 ## Interface: 16001
-## Title: Bears Do They Know This?
+## AllowLoadGameType: camelot, forever
+## ExcludeLoadGameType: standard, classic
+## Title: Bears Check Pets
 ## Notes: Checks which Hunter pet skills you have learned (so you can teach them) against every available rank.
 ## Author: Bearesquishy
 ## Version: @project-version@
-## SavedVariables: BearsDoTheyKnowDB
+## SavedVariables: BearsCheckPetsDB
 ## DefaultState: enabled
 ## IconTexture: Interface\Icons\Ability_Hunter_Pet_Wolf
 ## X-Icon: Interface\Icons\Ability_Hunter_Pet_Wolf

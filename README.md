@@ -1,21 +1,24 @@
-# Bears Do They Know This?
+# Bears Check Pets
 
-[![WoW Version](https://img.shields.io/badge/WoW-Forever-darkgreen)](https://worldofwarcraft.blizzard.com/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![GitHub](https://img.shields.io/badge/GitHub-Source-blue?logo=github)](https://github.com/N6REJ/Bears-do-they-know-this)
+[![WoW Version](https://img.shields.io/badge/WoW-Forever-darkgreen)](https://worldofwarcraft.blizzard.com/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![GitHub](https://img.shields.io/badge/GitHub-Source-blue?logo=github)](https://github.com/N6REJ/Bears-Check-Pets)
 
 Checks which Hunter pet skills **you** have learned against every available rank in WoW: Forever (interface 16001) — so you always know what you can teach your pet, and what you still need to go tame to learn.
+
+> **Forever only.** This addon targets World of Warcraft: Forever (interface 16001) exclusively. It is not built for, tested on, or supported on retail or Classic — the `.toc` declares `AllowLoadGameType: camelot, forever` / `ExcludeLoadGameType: standard, classic`, and a runtime guard makes it inert if force-loaded elsewhere.
 
 ## Features
 
 - **One row per skill rank** (all 153 ranks across 31 abilities): each row shows the ability's progression as **Rank N of M** (e.g. "Bite — Rank 4 of 8"; totals vary per ability — Bite/Claw go to 8, Great Stamina/Natural Armor to 10), plus required pet level, training points, and where to get it.
 - **Gold = known.** A rank shown in gold is one *you the Hunter* have learned and can teach any eligible pet right now via Beast Training. The row also tells you when your pet already knows it.
-- **Big banner on learning.** The moment you learn a new pet skill (by taming, from a pet trainer, or at Beast Training) a large "YOU LEARNED A NEW PET SKILL" banner shows the skill name and rank in huge letters. Toggle with `/bdtk banner on|off`.
-- **Searchable and filterable:** the search box matches skill name, rank (e.g. "rank 4"), pet family, and source beast names. Filter buttons: All ranks · Can teach now (learned + your pet's family/level) · Not learned yet · My pet's family. Plus a **Source** picker (All sources / Tame to learn / Pet trainer) and a **Family** picker (All families / My pet's family / any specific family). The header shows how many ranks are currently showing.
+- **Big banner on learning.** The moment you learn a new pet skill (by taming, from a pet trainer, or at Beast Training) a large "YOU LEARNED A NEW PET SKILL" banner shows the skill name and rank in huge letters. Toggle with `/bcp banner on|off`.
+- **Hide options (checkboxes, remembered):** **Hide known** removes every rank you have already learned from the list; **Hide known below current** keeps only the highest rank you know per skill and hides the lower learned ranks (so "Bite Rank 1–3 of 8" collapse into just "Bite Rank 3 of 8" once you know 3), while ranks you don't know stay visible.
+- **Searchable and filterable:** the search box matches skill name, rank (e.g. "rank 4"), pet family, and source beast names. Filter buttons: All ranks · Can teach now (learned + your pet's family/level) · Not learned yet · My pet's family. Plus a **Source** dropdown (All sources / Tame to learn / Pet trainer) and a **Family** picker (All families / My pet's family / any specific family). The header shows how many ranks are currently showing.
 - **Tooltips** show the full detail per rank: your learned state, your pet's state, pet level, training-point cost, eligible families, and the beasts that teach it (trainer price where relevant).
 - **Header summary:** ranks you know (e.g. 23 of 152), your pet's family and level, and training points spent/total.
 - **Automatic tracking, three ways:** your spell scan at login (finds ranks learned before install), the "You have learned..." chat line / learned-spell event live, and reading the Beast Training window. Saved per character; the learned set only grows.
 - **Mark by hand** (optional button in the window) for any rank the game hasn't shown you — game-verified ranks can't be unmarked.
 - **Movable minimap button** (wolf icon): left-click opens the checker, right-click opens it filtered to ranks you haven't learned yet. Hover shows your known/total count. Drag it (or double-click to reset) — its position is remembered.
-- **Movable window**: drag the header/title bar anywhere; the position is remembered between sessions. Double-click the title (or `/bdtk resetpos`) to recenter.
+- **Movable window**: drag the header/title bar anywhere; the position is remembered between sessions. Double-click the title (or `/bcp resetpos`) to recenter.
 
 ## How "known" works
 
@@ -23,19 +26,21 @@ Learning a pet rank gives *your Hunter* a spell of their own. The addon checks e
 
 ## Installation
 
-1. Copy the `Bears-do-they-know-this` folder into your `Interface/AddOns` directory.
+1. Copy the `Bears-Check-Pets` folder into your `Interface/AddOns` directory.
 2. Enable the addon in-game.
 
 ## Commands
 
 | Command | Description |
 |---|---|
-| `/bdtk`, `/bdknow`, or `/checkpets` | Open/close the checker window |
-| `/bdtk missing` (also `/checkpets missing`) | Open filtered to ranks you have not learned yet |
-| `/bdtk scan` | Re-scan your spells for learned ranks |
-| `/bdtk banner on\|off` | Toggle the big YOU LEARNED banner |
-| `/bdtk resetpos` | Reset window + minimap button positions |
-| `/bdtk debug` | Show the detection debug log |
+| `/bcp`, `/bearscheckpets`, or `/checkpets` | Open/close the checker window |
+| `/bcp missing` (also `/checkpets missing`) | Open filtered to ranks you have not learned yet |
+| `/bcp scan` | Re-scan your spells for learned ranks |
+| `/bcp banner on\|off` | Toggle the big YOU LEARNED banner |
+| `/bcp hideknown on\|off` | Hide ranks you have already learned |
+| `/bcp hidebelow on\|off` | Hide lower learned ranks (keeps your best rank) |
+| `/bcp resetpos` | Reset window + minimap button positions |
+| `/bcp debug` | Show the detection debug log |
 
 ## Notes
 

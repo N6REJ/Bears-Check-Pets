@@ -37,6 +37,6 @@ SOFTWARE.
 
 ## This addon
 
-Bears Do They Know This? is itself MIT licensed — see `LICENSE`
+Bears Check Pets is itself MIT licensed — see `LICENSE`
 (Copyright (c) 2026 Bear). Game content belongs to Blizzard Entertainment.
 This project is not affiliated with or endorsed by Blizzard Entertainment.

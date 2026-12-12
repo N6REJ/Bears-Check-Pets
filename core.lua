@@ -1,4 +1,4 @@
--- core.lua: Bears Do They Know This?
+-- core.lua: Bears Check Pets
 -- Tracks which Hunter pet skill ranks YOU (the hunter) have learned -- the ranks
 -- listed in your Beast Training window, which you can teach to any eligible pet --
 -- and compares them against every available rank in data/Abilities.lua.
@@ -14,25 +14,25 @@
 -- a beast arrives knowing its abilities before you have learned them.
 -- Built for WoW: Forever (interface 16001). Lua 5.1 compatible.
 
-BearsDoTheyKnowDB = BearsDoTheyKnowDB or {}
+BearsCheckPetsDB = BearsCheckPetsDB or {}
 
-local _, BDTK = ...
-_G.BDTK = BDTK
-BDTK.ADDON = "BearsDoTheyKnowThis"
+local _, BCP = ...
+_G.BCP = BCP
+BCP.ADDON = "BearsCheckPets"
 
-local PREFIX = "|cff33ff99Bears Do They Know This?:|r "
+local PREFIX = "|cff33ff99Bears Check Pets:|r "
 
 local function InitDB()
-    BearsDoTheyKnowDB = BearsDoTheyKnowDB or {}
-    local db = BearsDoTheyKnowDB
+    BearsCheckPetsDB = BearsCheckPetsDB or {}
+    local db = BearsCheckPetsDB
     db.known = db.known or {}   -- [pet spell_id] = true, verified by the game
     db.marked = db.marked or {} -- [pet spell_id] = true, marked by hand
     if db.minimapAngle == nil then db.minimapAngle = 45 end
     if db.showBanner == nil then db.showBanner = true end
-    BDTK.DB = db
+    BCP.DB = db
     return db
 end
-BDTK.InitDB = InitDB
+BCP.InitDB = InitDB
 
 -- Forever inherits Midnight's secret values: never do logic/comparisons on a
 -- secret. Plain() drops the value to nil when it is secret.
@@ -40,27 +40,38 @@ local function Plain(v)
     if issecretvalue and issecretvalue(v) then return nil end
     return v
 end
-BDTK.Plain = Plain
+BCP.Plain = Plain
 
 local function Debug(msg)
-    BDTK.DebugLog = BDTK.DebugLog or {}
-    table.insert(BDTK.DebugLog, date("%H:%M:%S") .. " " .. tostring(msg))
-    if #BDTK.DebugLog > 200 then table.remove(BDTK.DebugLog, 1) end
+    BCP.DebugLog = BCP.DebugLog or {}
+    table.insert(BCP.DebugLog, date("%H:%M:%S") .. " " .. tostring(msg))
+    if #BCP.DebugLog > 200 then table.remove(BCP.DebugLog, 1) end
 end
-BDTK.Debug = Debug
+BCP.Debug = Debug
+
+-- Forever only. The TOC excludes standard (retail) and classic clients; this is a
+-- belt-and-braces runtime check so the addon never half-runs on another client.
+local function IsForever()
+    local ok, version = pcall(function() return select(4, GetBuildInfo()) end)
+    version = ok and tonumber(version) or nil
+    if version and version >= 16000 and version < 20000 then return true end
+    if WOW_PROJECT_CAMELOT ~= nil and WOW_PROJECT_ID == WOW_PROJECT_CAMELOT then return true end
+    return false
+end
+BCP.IsForever = IsForever
 
 local function IsHunter()
     local _, token = UnitClass("player")
     return Plain(token) == "HUNTER"
 end
-BDTK.IsHunter = IsHunter
+BCP.IsHunter = IsHunter
 
 -- ---------------------------------------------------------------- data indexes
 local bySpellId, byLearnId, byNameKey
 local function BuildIndexes()
     if bySpellId then return end
     bySpellId, byLearnId, byNameKey = {}, {}, {}
-    for key, ability in pairs(BDTK.TameableAbilities or {}) do
+    for key, ability in pairs(BCP.TameableAbilities or {}) do
         if not ability.attack_speed then
             byNameKey[key] = ability
             -- also index by lowercase English name for the chat-line fallback
@@ -79,34 +90,34 @@ local function BuildIndexes()
 end
 
 -- Any spell id (a pet rank's own id, or the hunter spell that teaches it) -> pet spell_id.
-function BDTK.RankSpellOf(spellId)
+function BCP.RankSpellOf(spellId)
     if not spellId then return nil end
     BuildIndexes()
     if bySpellId[spellId] then return spellId end
     return byLearnId[spellId]
 end
 
-function BDTK.AbilityOfSpell(spellId)
+function BCP.AbilityOfSpell(spellId)
     BuildIndexes()
     local entry = spellId and bySpellId[spellId]
     return entry and entry.ability or nil, entry and entry.rank or nil, entry and entry.rankNo or nil
 end
 
-function BDTK.AbilityNamed(name)
+function BCP.AbilityNamed(name)
     if not name then return nil end
     BuildIndexes()
     return byNameKey[tostring(name):lower()]
 end
 
-function BDTK.AllAbilities()
+function BCP.AllAbilities()
     BuildIndexes()
-    return BDTK.TameableAbilities or {}
+    return BCP.TameableAbilities or {}
 end
 
-function BDTK.TotalRanks()
+function BCP.TotalRanks()
     BuildIndexes()
     local n = 0
-    for _, ability in pairs(BDTK.TameableAbilities or {}) do
+    for _, ability in pairs(BCP.TameableAbilities or {}) do
         if not ability.attack_speed then n = n + #ability.ranks end
     end
     return n
@@ -117,51 +128,51 @@ end
 -- big learned banner is shown (live learning only; the login scan stays silent).
 local function MarkKnown(spellId, banner)
     local db = InitDB()
-    spellId = BDTK.RankSpellOf(tonumber(spellId))
+    spellId = BCP.RankSpellOf(tonumber(spellId))
     if not spellId or db.known[spellId] then return false end
     db.known[spellId] = true
     db.marked[spellId] = nil
     Debug("learned rank spell " .. spellId)
-    if banner and db.showBanner and BDTK.ShowLearnBanner then
-        local ability, rank, rankNo = BDTK.AbilityOfSpell(spellId)
-        if ability then BDTK.ShowLearnBanner(ability, rank, rankNo) end
+    if banner and db.showBanner and BCP.ShowLearnBanner then
+        local ability, rank, rankNo = BCP.AbilityOfSpell(spellId)
+        if ability then BCP.ShowLearnBanner(ability, rank, rankNo) end
     end
     return true
 end
 
-function BDTK.MarkKnown(spellId, banner)
+function BCP.MarkKnown(spellId, banner)
     return MarkKnown(spellId, banner)
 end
 
-function BDTK.IsVerified(spellId)
-    local db = BDTK.DB
-    spellId = BDTK.RankSpellOf(tonumber(spellId))
+function BCP.IsVerified(spellId)
+    local db = BCP.DB
+    spellId = BCP.RankSpellOf(tonumber(spellId))
     return spellId ~= nil and db ~= nil and db.known[spellId] == true
 end
 
-function BDTK.IsKnown(spellId)
-    local db = BDTK.DB
-    spellId = BDTK.RankSpellOf(tonumber(spellId))
+function BCP.IsKnown(spellId)
+    local db = BCP.DB
+    spellId = BCP.RankSpellOf(tonumber(spellId))
     if not spellId or not db then return false end
     return db.known[spellId] == true or db.marked[spellId] == true
 end
 
 -- Manual mark (UI click). A game-verified rank cannot be unmarked.
-function BDTK.SetMarked(spellId, known)
+function BCP.SetMarked(spellId, known)
     local db = InitDB()
-    spellId = BDTK.RankSpellOf(tonumber(spellId))
+    spellId = BCP.RankSpellOf(tonumber(spellId))
     if not spellId then return false end
     if db.known[spellId] then return known end
     if known then db.marked[spellId] = true else db.marked[spellId] = nil end
     return true
 end
 
-function BDTK.KnownCount()
-    local db = BDTK.DB
+function BCP.KnownCount()
+    local db = BCP.DB
     if not db then return 0 end
     local n = 0
-    for id in pairs(db.known) do if BDTK.AbilityOfSpell(id) then n = n + 1 end end
-    for id in pairs(db.marked) do if BDTK.AbilityOfSpell(id) and not db.known[id] then n = n + 1 end end
+    for id in pairs(db.known) do if BCP.AbilityOfSpell(id) then n = n + 1 end end
+    for id in pairs(db.marked) do if BCP.AbilityOfSpell(id) and not db.known[id] then n = n + 1 end end
     return n
 end
 
@@ -194,7 +205,7 @@ local function ScanKnownSpells(bannerNew)
     if found > 0 then Debug("spell scan found " .. found .. " ranks") end
     return found
 end
-BDTK.ScanKnownSpells = ScanKnownSpells
+BCP.ScanKnownSpells = ScanKnownSpells
 
 -- ---------------------------------------------------------------- detection 2: Beast Training window
 local function trainerCall(name, ...)
@@ -249,7 +260,7 @@ local function RecordTrainerWindow()
         end
         if STATUSES[rank] then category = category or rank; rank = nil end
         if type(category) == "string" and category ~= "header" and name then
-            local spellId = BDTK.RankSpellOf(serviceSpellId(i))
+            local spellId = BCP.RankSpellOf(serviceSpellId(i))
             if spellId then
                 count = count + 1
                 if allLearned or category == "used" then
@@ -259,7 +270,7 @@ local function RecordTrainerWindow()
         end
     end
     Debug("trainer window: " .. count .. " pet ranks, " .. learned .. " newly learned")
-    if learned > 0 and BDTK.RefreshUI then BDTK.RefreshUI() end
+    if learned > 0 and BCP.RefreshUI then BCP.RefreshUI() end
 end
 
 -- ---------------------------------------------------------------- detection 3: chat line + learned event
@@ -279,7 +290,7 @@ end
 local function LearnedFromText(what)
     local id = tonumber(tostring(what):match("spell:(%d+)"))
     if id and MarkKnown(id, true) then
-        if BDTK.RefreshUI then BDTK.RefreshUI() end
+        if BCP.RefreshUI then BCP.RefreshUI() end
         return true
     end
     -- Fallback for a link with no usable id: name (+ rank in parens).
@@ -289,7 +300,7 @@ local function LearnedFromText(what)
         :gsub("^%[", ""):gsub("%]$", "")
     local name, rankText = plain:match("^(.-)%s*%((.-)%)$")
     name = name or plain
-    local ability = BDTK.AbilityNamed(name)
+    local ability = BCP.AbilityNamed(name)
     if not ability then
         Debug("learned-line for unknown ability: " .. plain)
         return false
@@ -307,31 +318,31 @@ local function LearnedFromText(what)
     for i, rank in ipairs(ability.ranks) do
         if (rank.rank or i) == rankNo then
             local isNew = MarkKnown(rank.spell_id, true)
-            if isNew and BDTK.RefreshUI then BDTK.RefreshUI() end
+            if isNew and BCP.RefreshUI then BCP.RefreshUI() end
             return isNew
         end
     end
     return false
 end
-BDTK.LearnedFromText = LearnedFromText
+BCP.LearnedFromText = LearnedFromText
 
 -- ---------------------------------------------------------------- pet info
-function BDTK.PetFamily()
+function BCP.PetFamily()
     local fam = Plain(UnitCreatureFamily and UnitCreatureFamily("pet"))
-    if type(fam) == "string" and BDTK.TameableFamilies and BDTK.TameableFamilies[fam] then
+    if type(fam) == "string" and BCP.TameableFamilies and BCP.TameableFamilies[fam] then
         return fam
     end
     return nil -- no pet, or a localized family name we cannot match to the data
 end
 
-function BDTK.PetLevel()
+function BCP.PetLevel()
     if not UnitExists("pet") then return nil end
     local lvl = Plain(UnitLevel("pet"))
     return type(lvl) == "number" and lvl or nil
 end
 
 -- Returns total, spent training points for the active pet (nil when unavailable).
-function BDTK.PetTrainingPoints()
+function BCP.PetTrainingPoints()
     if not (C_PetInfo and C_PetInfo.GetPetTrainingPoints) then return nil, nil end
     local ok, total, spent = pcall(C_PetInfo.GetPetTrainingPoints)
     if not ok then return nil, nil end
@@ -342,7 +353,7 @@ end
 
 -- Spell ids the ACTIVE pet itself knows (its own spellbook). Resolve each to a
 -- pet rank spell_id when possible. This is about the pet, not about you.
-function BDTK.PetKnownRanks()
+function BCP.PetKnownRanks()
     local set = {}
     if not UnitExists("pet") then return set end
     local getInfo = C_SpellBook and C_SpellBook.GetSpellBookItemInfo
@@ -352,7 +363,7 @@ function BDTK.PetKnownRanks()
         if not ok or info == nil then break end
         if type(info) == "table" then
             local id = Plain(info.spellID or info.id)
-            local rankSpell = BDTK.RankSpellOf(tonumber(id))
+            local rankSpell = BCP.RankSpellOf(tonumber(id))
             if rankSpell then set[rankSpell] = true end
         end
     end
@@ -360,7 +371,7 @@ function BDTK.PetKnownRanks()
 end
 
 -- Does this pet family have this rank in the data? (nil families = unknown pet.)
-function BDTK.FamilyCanLearn(ability, petFamily)
+function BCP.FamilyCanLearn(ability, petFamily)
     if not petFamily then return true end
     if not ability.learned_by or #ability.learned_by == 0 then return true end
     for _, fam in ipairs(ability.learned_by) do
@@ -371,16 +382,26 @@ end
 
 -- ---------------------------------------------------------------- events + slash
 local evt = CreateFrame("Frame")
-evt:RegisterEvent("PLAYER_LOGIN")
-evt:RegisterEvent("PLAYER_ENTERING_WORLD")
-evt:RegisterEvent("PLAYER_LEVEL_UP")
-evt:RegisterEvent("SPELLS_CHANGED")
-evt:RegisterEvent("LEARNED_SPELL_IN_TAB")
-evt:RegisterEvent("CHAT_MSG_SYSTEM")
-evt:RegisterEvent("TRAINER_SHOW")
-evt:RegisterEvent("TRAINER_UPDATE")
-evt:RegisterEvent("UNIT_PET")
+-- pcall every registration: an unknown event for this client (e.g.
+-- LEARNED_SPELL_IN_TAB does not exist on Forever) raises an error that would
+-- abort the rest of this file. The handler branches on event names, so events
+-- that never fire are simply skipped.
+for _, event in ipairs({
+    "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "SPELLS_CHANGED",
+    "LEARNED_SPELL_IN_TAB", "CHAT_MSG_SYSTEM", "TRAINER_SHOW", "TRAINER_UPDATE", "UNIT_PET",
+}) do
+    pcall(evt.RegisterEvent, evt, event)
+end
 evt:SetScript("OnEvent", function(self, event, arg1)
+    -- Forever only: the TOC already excludes standard/classic clients, but if
+    -- the addon is force-loaded elsewhere, do nothing except say so once.
+    if not IsForever() then
+        if event == "PLAYER_LOGIN" then
+            print(PREFIX .. "this addon is built for World of Warcraft: Forever only; it is inactive here.")
+        end
+        return
+    end
+
     local ok, err = pcall(function()
         if event == "PLAYER_LOGIN" then
             InitDB()
@@ -390,19 +411,19 @@ evt:SetScript("OnEvent", function(self, event, arg1)
                 scanDone = true
                 local found = ScanKnownSpells(not isFirst)
                 if isFirst then
-                    print(PREFIX .. "you know " .. BDTK.KnownCount() .. " of " ..
-                        BDTK.TotalRanks() .. " pet skill ranks. " ..
-                        "|cff2fd5c5/bdtk|r opens the checker.")
+                    print(PREFIX .. "you know " .. BCP.KnownCount() .. " of " ..
+                        BCP.TotalRanks() .. " pet skill ranks. " ..
+                        "|cff2fd5c5/bcp|r opens the checker.")
                 end
-                if found > 0 and BDTK.RefreshUI then BDTK.RefreshUI() end
+                if found > 0 and BCP.RefreshUI then BCP.RefreshUI() end
             end
         elseif event == "SPELLS_CHANGED" or event == "PLAYER_LEVEL_UP" then
             if IsHunter() and scanDone then
-                if ScanKnownSpells(true) > 0 and BDTK.RefreshUI then BDTK.RefreshUI() end
+                if ScanKnownSpells(true) > 0 and BCP.RefreshUI then BCP.RefreshUI() end
             end
         elseif event == "LEARNED_SPELL_IN_TAB" then
             if IsHunter() and tonumber(Plain(arg1)) then
-                if MarkKnown(tonumber(Plain(arg1)), true) and BDTK.RefreshUI then BDTK.RefreshUI() end
+                if MarkKnown(tonumber(Plain(arg1)), true) and BCP.RefreshUI then BCP.RefreshUI() end
             end
         elseif event == "CHAT_MSG_SYSTEM" then
             if IsHunter() and type(arg1) == "string" then
@@ -417,47 +438,63 @@ evt:SetScript("OnEvent", function(self, event, arg1)
         elseif event == "TRAINER_SHOW" or event == "TRAINER_UPDATE" then
             RecordTrainerWindow()
         elseif event == "UNIT_PET" then
-            if BDTK.RefreshUI then BDTK.RefreshUI() end
+            if BCP.RefreshUI then BCP.RefreshUI() end
         end
     end)
     if not ok then Debug("event " .. tostring(event) .. " error: " .. tostring(err)) end
 end)
 
-SLASH_BDTK1 = "/bdtk"
-SLASH_BDTK2 = "/bdknow"
-SLASH_BDTK3 = "/checkpets"
-SlashCmdList["BDTK"] = function(msg)
+SLASH_BCP1 = "/bcp"
+SLASH_BCP2 = "/bearscheckpets"
+SLASH_BCP3 = "/checkpets"
+SlashCmdList["BCP"] = function(msg)
+    if not IsForever() then
+        print(PREFIX .. "this addon only works on World of Warcraft: Forever.")
+        return
+    end
     InitDB()
     msg = (msg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if msg == "" or msg == "ui" or msg == "window" or msg == "show" then
-        if BDTK.ToggleUI then BDTK.ToggleUI() end
+        if BCP.ToggleUI then BCP.ToggleUI() end
     elseif msg == "scan" then
         local found = ScanKnownSpells(false)
-        print(PREFIX .. "scan complete: " .. BDTK.KnownCount() .. " of " ..
-            BDTK.TotalRanks() .. " ranks known (" .. found .. " newly found).")
-        if BDTK.RefreshUI then BDTK.RefreshUI() end
+        print(PREFIX .. "scan complete: " .. BCP.KnownCount() .. " of " ..
+            BCP.TotalRanks() .. " ranks known (" .. found .. " newly found).")
+        if BCP.RefreshUI then BCP.RefreshUI() end
     elseif msg == "banner on" then
-        BearsDoTheyKnowDB.showBanner = true
+        BearsCheckPetsDB.showBanner = true
         print(PREFIX .. "learned banner on.")
     elseif msg == "banner off" then
-        BearsDoTheyKnowDB.showBanner = false
+        BearsCheckPetsDB.showBanner = false
         print(PREFIX .. "learned banner off.")
+    elseif msg == "hideknown on" or msg == "hideknown off" then
+        BearsCheckPetsDB.hideKnown = msg:match(" on$") ~= nil
+        if BCP.RefreshChecks then BCP.RefreshChecks() end
+        if BCP.RefreshUI then BCP.RefreshUI() end
+        print(PREFIX .. "hide known: " .. (BearsCheckPetsDB.hideKnown and "on" or "off"))
+    elseif msg == "hidebelow on" or msg == "hidebelow off" then
+        BearsCheckPetsDB.hideKnownBelow = msg:match(" on$") ~= nil
+        if BCP.RefreshChecks then BCP.RefreshChecks() end
+        if BCP.RefreshUI then BCP.RefreshUI() end
+        print(PREFIX .. "hide known below current: " .. (BearsCheckPetsDB.hideKnownBelow and "on" or "off"))
     elseif msg == "resetpos" then
-        if BDTK.ResetWindowPos then BDTK.ResetWindowPos() end
-        if BDTK.ResetMinimapButton then BDTK.ResetMinimapButton() end
+        if BCP.ResetWindowPos then BCP.ResetWindowPos() end
+        if BCP.ResetMinimapButton then BCP.ResetMinimapButton() end
         print(PREFIX .. "window and minimap button positions reset.")
     elseif msg == "missing" then
-        if BDTK.ToggleUI then BDTK.ToggleUI("missing") end
+        if BCP.ToggleUI then BCP.ToggleUI("missing") end
     elseif msg == "debug" then
         print(PREFIX .. "debug log (last lines):")
-        for _, line in ipairs(BDTK.DebugLog or {}) do print("  " .. line) end
+        for _, line in ipairs(BCP.DebugLog or {}) do print("  " .. line) end
     else
         print(PREFIX .. "commands:")
-        print("  /bdtk            open the checker window")
-        print("  /bdtk missing    open, filtered to ranks you have not learned yet")
-        print("  /bdtk scan       re-scan your spells for learned ranks")
-        print("  /bdtk banner on|off  toggle the big YOU LEARNED banner")
-        print("  /bdtk resetpos       reset window + minimap button positions")
-        print("  /bdtk debug      show the detection debug log")
+        print("  /bcp            open the checker window")
+        print("  /bcp missing    open, filtered to ranks you have not learned yet")
+        print("  /bcp scan       re-scan your spells for learned ranks")
+        print("  /bcp banner on|off  toggle the big YOU LEARNED banner")
+        print("  /bcp hideknown on|off   hide ranks you have already learned")
+        print("  /bcp hidebelow on|off   hide lower learned ranks (keeps your best rank)")
+        print("  /bcp resetpos       reset window + minimap button positions")
+        print("  /bcp debug      show the detection debug log")
     end
 end

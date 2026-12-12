@@ -2,7 +2,7 @@
 # Run after every edit:  powershell -File .\sync-test.ps1
 $ErrorActionPreference = "Stop"
 $repo = $PSScriptRoot
-$dst  = "C:\Gaming\World of Warcraft\_forever_\Interface\AddOns\Bears-do-they-know-this"
+$dst  = "C:\Gaming\World of Warcraft\_forever_\Interface\AddOns\Bears-Check-Pets"
 
 robocopy $repo $dst /E /XD .git .idea /NFL /NDL /NJH /NJS | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed with exit code $LASTEXITCODE" }

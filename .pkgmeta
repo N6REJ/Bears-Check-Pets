@@ -1,4 +1,4 @@
-package-as: Bears-do-they-know-this
+package-as: Bears-Check-Pets
 
 manual-changelog:
     filename: CHANGELOG.md

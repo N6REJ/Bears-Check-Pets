@@ -1,6 +1,6 @@
--- minimap.lua: movable minimap button for Bears Do They Know This?
+-- minimap.lua: movable minimap button for Bears Check Pets
 
-local _, BDTK = ...
+local _, BCP = ...
 local ICON = "Interface\\Icons\\Ability_Hunter_Pet_Wolf"
 
 local btn
@@ -15,7 +15,7 @@ end
 
 local function CreateButton()
     if btn then return btn end
-    btn = CreateFrame("Button", "BDTK_MinimapButton", Minimap)
+    btn = CreateFrame("Button", "BCP_MinimapButton", Minimap)
     btn:SetSize(32, 32)
     btn:SetFrameStrata("MEDIUM")
     btn:SetFrameLevel(8)
@@ -34,9 +34,9 @@ local function CreateButton()
 
     btn:SetScript("OnClick", function(self, button)
         if button == "LeftButton" then
-            if BDTK.ToggleUI then BDTK.ToggleUI() end
+            if BCP.ToggleUI then BCP.ToggleUI() end
         elseif button == "RightButton" then
-            if BDTK.ToggleUI then BDTK.ToggleUI("missing") end
+            if BCP.ToggleUI then BCP.ToggleUI("missing") end
         end
     end)
 
@@ -53,15 +53,15 @@ local function CreateButton()
 
     btn:SetScript("OnDragStop", function(self)
         self:SetScript("OnUpdate", nil)
-        if BearsDoTheyKnowDB then BearsDoTheyKnowDB.minimapAngle = angle end
+        if BearsCheckPetsDB then BearsCheckPetsDB.minimapAngle = angle end
     end)
 
 
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:SetText("Bears Do They Know This?")
-        local known = BDTK.KnownCount and BDTK.KnownCount() or 0
-        local total = BDTK.TotalRanks and BDTK.TotalRanks() or 0
+        GameTooltip:SetText("Bears Check Pets")
+        local known = BCP.KnownCount and BCP.KnownCount() or 0
+        local total = BCP.TotalRanks and BCP.TotalRanks() or 0
         GameTooltip:AddLine(string.format("Known pet ranks: %d / %d", known, total), 1, 0.84, 0.25)
         GameTooltip:AddLine("Left-click: Open checker", 1, 1, 1)
         GameTooltip:AddLine("Right-click: Open (not learned yet)", 1, 1, 1)
@@ -73,18 +73,18 @@ local function CreateButton()
     return btn
 end
 
-function BDTK.ResetMinimapButton()
+function BCP.ResetMinimapButton()
     angle = 45
-    if BearsDoTheyKnowDB then BearsDoTheyKnowDB.minimapAngle = angle end
+    if BearsCheckPetsDB then BearsCheckPetsDB.minimapAngle = angle end
     UpdatePosition()
 end
 
 local evt = CreateFrame("Frame")
 evt:RegisterEvent("PLAYER_LOGIN")
 evt:SetScript("OnEvent", function()
-    BDTK.InitDB()
-    if BearsDoTheyKnowDB and BearsDoTheyKnowDB.minimapAngle then
-        angle = BearsDoTheyKnowDB.minimapAngle
+    BCP.InitDB()
+    if BearsCheckPetsDB and BearsCheckPetsDB.minimapAngle then
+        angle = BearsCheckPetsDB.minimapAngle
     end
     CreateButton()
     UpdatePosition()
