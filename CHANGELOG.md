@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Source column: when several beasts teach a rank, ", +N more" is now a clickable teal **+N more v** link that opens a popup listing every source beast with its level (multi-column for long lists); status column widened to fit.
+- Source column: when several beasts teach a rank, ", +N more" is now a clickable teal **+N more v** link that opens a separate details window; status column widened to fit.
+- Details window expanded: your pet's readiness for the rank (family, level, free training points, verdict), the full rank progression of the ability with which ranks you and your pet know, source beasts with family/level/elite, or pet trainer locations (zone + coordinates) for trainer-taught ranks. Clicking any row opens it, and the hover tooltip is scaled up for readability.
 - Fixed dropdowns/menus not closing on an outside click after being reopened.
 - Family filter is now a dropdown (All families / My pet's family / any family), replacing the click-to-cycle button; long dropdowns flip upward when they would run off-screen.
 - Renamed to **Bears Check Pets**: repo/addon folder and TOC are `Bears-Check-Pets`, window/tooltip title is "Bears Check Pets", SavedVariables is `BearsCheckPetsDB`, and commands are now `/bcp`, `/bearscheckpets`, `/checkpets`. GitHub repo renamed to `N6REJ/Bears-Check-Pets`.

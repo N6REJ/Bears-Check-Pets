@@ -60,6 +60,8 @@ local function SourceEntries(rank)
                 end
                 entries[#entries + 1] = {
                     name = npc.name,
+                    family = npc.family,
+                    elite = npc.elite,
                     level = level,
                     text = npc.name .. (level and (" (" .. level .. ")") or ""),
                     min = npc.min or 999,
@@ -310,67 +312,351 @@ local function MakeDropdown(parent, width, anchorX, anchorY, prefix, items, getV
     return btn
 end
 
--- Popup listing every beast that teaches a rank (opened from "+N more").
-local mobMenu, mobTitle, mobRows, mobTexts
+-- ---------------------------------------------------------------- beast details
+-- Separate window opened from a row's "+N more" link: rank info plus every
+-- source beast with family, level range and elite tag.
+local detailFrame, detailTitle, detailStatus, detailMeta, detailPet, detailSource
+local detailRankHeading, detailRankBlock, detailRankRows
+local detailHeader, detailHName, detailHFamily, detailHLevel
+local detailScroll, detailChild, detailRows
 
-local function ShowMobList(anchor, title, mobs)
-    CloseAllDropdowns()
-    local catcher = EnsureCatcher()
+local function MakeDetailRow(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(800, 32)
+    local name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    name:SetFont(FONT, 17, "")
+    name:SetPoint("LEFT", row, "LEFT", 6, 0)
+    name:SetWidth(380)
+    name:SetJustifyH("LEFT")
+    local family = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    family:SetFont(FONT, 17, "")
+    family:SetPoint("LEFT", row, "LEFT", 400, 0)
+    family:SetWidth(200)
+    family:SetJustifyH("LEFT")
+    family:SetTextColor(0.7, 0.7, 0.7)
+    local level = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    level:SetFont(FONT, 17, "")
+    level:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+    level:SetWidth(180)
+    level:SetJustifyH("RIGHT")
+    level:SetTextColor(0.7, 0.7, 0.7)
+    return { frame = row, name = name, family = family, level = level }
+end
 
-    local rowW, rowsPerCol = 330, 12
-    local columns = math.max(1, math.ceil(#mobs / rowsPerCol))
-    local perCol = math.ceil(#mobs / columns)
-    local menuW = rowW * columns + 16 + (columns - 1) * 8
-    local menuH = 30 + perCol * 28 + 6
-
-    if not mobMenu then
-        mobMenu = Boxed(UIParent, menuW, menuH)
-        mobMenu:SetFrameStrata("FULLSCREEN_DIALOG")
-        mobMenu:SetScript("OnHide", function(self) openDropdowns[self] = nil end)
-        mobTitle = mobMenu:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-        mobTitle:SetFont(FONT, 14, "OUTLINE")
-        mobTitle:SetPoint("TOPLEFT", mobMenu, "TOPLEFT", 8, -6)
-        mobTitle:SetTextColor(1, 0.84, 0.25)
-        mobRows, mobTexts = {}, {}
+local function MakeRankRow(parent)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(806, 20)
+    local function Col(x, width)
+        local fs = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        fs:SetFont(FONT, 15, "")
+        fs:SetPoint("LEFT", row, "LEFT", x, 0)
+        fs:SetWidth(width)
+        fs:SetJustifyH("LEFT")
+        return fs
     end
-    openDropdowns[mobMenu] = true
-    mobMenu:SetSize(menuW, menuH)
-    mobTitle:SetText(title)
-    mobMenu:ClearAllPoints()
-    local bottom = anchor.GetBottom and anchor:GetBottom()
-    if type(bottom) == "number" and (bottom - menuH) < 8 then
-        mobMenu:SetPoint("BOTTOMRIGHT", anchor, "TOPRIGHT", 0, 2)
-    else
-        mobMenu:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
-    end
+    return {
+        frame = row,
+        mark = Col(6, 20),
+        rank = Col(30, 110),
+        level = Col(150, 110),
+        cost = Col(270, 150),
+        you = Col(430, 140),
+        pet = Col(580, 200),
+    }
+end
 
-    for i, mob in ipairs(mobs) do
-        local row = mobRows[i]
-        if not row then
-            row = CreateFrame("Button", nil, mobMenu)
-            row:SetSize(rowW, 26)
-            local hl = row:CreateTexture(nil, "HIGHLIGHT")
-            hl:SetAllPoints(row)
-            hl:SetColorTexture(1, 1, 1, 0.12)
-            local t = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-            t:SetFont(FONT, 14, "")
-            t:SetPoint("LEFT", row, "LEFT", 6, 0)
-            mobTexts[row] = t
-            mobRows[i] = row
-            row:SetScript("OnClick", function() CloseAllDropdowns() end)
+local function BuildDetailFrame()
+    if detailFrame then return end
+    detailFrame = Boxed(UIParent, 860, 700)
+    detailFrame:SetPoint("CENTER")
+    detailFrame:SetFrameStrata("DIALOG")
+    detailFrame:SetClampedToScreen(true)
+    detailFrame:SetMovable(true)
+    detailFrame:EnableMouse(true)
+    detailFrame:RegisterForDrag("LeftButton")
+    detailFrame:SetScript("OnDragStart", function() detailFrame:StartMoving() end)
+    detailFrame:SetScript("OnDragStop", function() detailFrame:StopMovingOrSizing() end)
+
+    local dragStrip = CreateFrame("Button", nil, detailFrame)
+    dragStrip:SetPoint("TOPLEFT", detailFrame, "TOPLEFT", 0, 0)
+    dragStrip:SetPoint("TOPRIGHT", detailFrame, "TOPRIGHT", -40, 0)
+    dragStrip:SetHeight(60)
+    dragStrip:RegisterForDrag("LeftButton")
+    dragStrip:SetScript("OnDragStart", function() detailFrame:StartMoving() end)
+    dragStrip:SetScript("OnDragStop", function() detailFrame:StopMovingOrSizing() end)
+
+    local close = CreateFrame("Button", nil, detailFrame, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", detailFrame, "TOPRIGHT", -6, -6)
+
+    detailTitle = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    detailTitle:SetFont(FONT, 24, "OUTLINE")
+    detailTitle:SetPoint("TOPLEFT", detailFrame, "TOPLEFT", 18, -14)
+    detailTitle:SetTextColor(1, 0.84, 0.25)
+
+    detailStatus = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    detailStatus:SetFont(FONT, 18, "")
+    detailStatus:SetPoint("TOPLEFT", detailTitle, "BOTTOMLEFT", 0, -12)
+    detailStatus:SetWidth(820)
+    detailStatus:SetJustifyH("LEFT")
+
+    detailMeta = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    detailMeta:SetFont(FONT, 16, "")
+    detailMeta:SetPoint("TOPLEFT", detailStatus, "BOTTOMLEFT", 0, -8)
+    detailMeta:SetWidth(820)
+    detailMeta:SetJustifyH("LEFT")
+    detailMeta:SetTextColor(0.75, 0.75, 0.75)
+
+    detailPet = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    detailPet:SetFont(FONT, 16, "")
+    detailPet:SetPoint("TOPLEFT", detailMeta, "BOTTOMLEFT", 0, -8)
+    detailPet:SetWidth(820)
+    detailPet:SetJustifyH("LEFT")
+
+    detailSource = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    detailSource:SetFont(FONT, 16, "")
+    detailSource:SetPoint("TOPLEFT", detailPet, "BOTTOMLEFT", 0, -12)
+    detailSource:SetWidth(820)
+    detailSource:SetJustifyH("LEFT")
+    detailSource:SetTextColor(0.8, 0.9, 0.8)
+
+    detailRankHeading = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    detailRankHeading:SetFont(FONT, 15, "OUTLINE")
+    detailRankHeading:SetPoint("TOPLEFT", detailSource, "BOTTOMLEFT", 0, -14)
+    detailRankHeading:SetTextColor(1, 0.84, 0.25)
+
+    detailRankBlock = CreateFrame("Frame", nil, detailFrame)
+    detailRankBlock:SetPoint("TOPLEFT", detailRankHeading, "BOTTOMLEFT", 6, -6)
+    detailRankBlock:SetSize(806, 22)
+    local function RankHeader(text, x, width)
+        local fs = detailRankBlock:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        fs:SetFont(FONT, 14, "OUTLINE")
+        fs:SetPoint("TOPLEFT", detailRankBlock, "TOPLEFT", x, -2)
+        fs:SetWidth(width)
+        fs:SetJustifyH("LEFT")
+        fs:SetTextColor(1, 0.84, 0.25)
+        fs:SetText(text)
+    end
+    RankHeader("Rank", 30, 110)
+    RankHeader("Pet Lvl", 150, 110)
+    RankHeader("Train Cost", 270, 150)
+    RankHeader("You know", 430, 140)
+    RankHeader("Pet knows", 580, 200)
+    detailRankRows = {}
+
+    local header = CreateFrame("Frame", nil, detailFrame)
+    detailHeader = header
+    header:SetPoint("TOPLEFT", detailRankBlock, "BOTTOMLEFT", 6, -8)
+    header:SetSize(806, 22)
+    local function Header(x, width)
+        local fs = header:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        fs:SetFont(FONT, 15, "OUTLINE")
+        fs:SetPoint("LEFT", header, "LEFT", x, 0)
+        fs:SetWidth(width)
+        fs:SetJustifyH("LEFT")
+        fs:SetTextColor(1, 0.84, 0.25)
+        return fs
+    end
+    detailHName = Header(6, 380)
+    detailHFamily = Header(400, 200)
+    detailHLevel = header:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    detailHLevel:SetFont(FONT, 15, "OUTLINE")
+    detailHLevel:SetPoint("RIGHT", header, "RIGHT", -8, 0)
+    detailHLevel:SetWidth(180)
+    detailHLevel:SetJustifyH("RIGHT")
+    detailHLevel:SetTextColor(1, 0.84, 0.25)
+
+    detailScroll = CreateFrame("ScrollFrame", nil, detailFrame, "UIPanelScrollFrameTemplate")
+    detailScroll:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
+    detailScroll:SetPoint("BOTTOMRIGHT", detailFrame, "BOTTOMRIGHT", -30, 16)
+    detailChild = CreateFrame("Frame", nil, detailScroll)
+    detailChild:SetSize(800, 10)
+    detailScroll:SetScrollChild(detailChild)
+    detailRows = {}
+
+    detailFrame:Hide()
+end
+
+-- Pet trainers that can teach a trainer-taught rank, filtered to the player's
+-- faction (plus neutral trainers), sorted by zone.
+local function TrainerEntries()
+    local list = {}
+    local faction
+    if UnitFactionGroup then
+        local ok, f = pcall(UnitFactionGroup, "player")
+        if ok then
+            f = BCPns.Plain(f)
+            if type(f) == "string" then faction = f:lower() end
         end
-        mobTexts[row]:SetText(mob.name .. (mob.level and ("  (" .. mob.level .. ")") or ""))
-        local col = math.floor((i - 1) / perCol)
-        local rowNo = (i - 1) % perCol
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", mobMenu, "TOPLEFT", 8 + col * (rowW + 8), -30 - rowNo * 28)
-        row:Show()
     end
-    for i = #mobs + 1, #mobRows do mobRows[i]:Hide() end
-    catcher:Show()
-    mobMenu:Show()
+    for _, t in pairs(BCPns.TameableTrainers or {}) do
+        local side = type(t.side) == "string" and t.side:lower() or nil
+        if not faction or not side or side == "both" or side == faction then
+            local coord = ""
+            local c = t.coords and t.coords[1]
+            if c and type(c.x) == "number" and type(c.y) == "number" then
+                coord = string.format("%.1f, %.1f", c.x, c.y)
+            end
+            list[#list + 1] = {
+                name = t.name or "?",
+                family = t.zone or "",
+                level = coord,
+            }
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.family ~= b.family then return a.family < b.family end
+        return a.name < b.name
+    end)
+    return list
+end
+
+-- One line: your pet's family/level/free training points plus a verdict for
+-- this specific rank.
+local function PetReadinessLine(d)
+    local fam = BCPns.PetFamily and BCPns.PetFamily()
+    local lvl = BCPns.PetLevel and BCPns.PetLevel()
+    if not fam and not lvl then
+        return GREY .. "No active pet — summon one to see if it can learn this rank.|r"
+    end
+    local total, spent = BCPns.PetTrainingPoints and BCPns.PetTrainingPoints()
+    local free = (total and spent) and (total - spent) or nil
+    local info = "Your pet: " .. (fam or "unknown family") .. ", level " .. (lvl and tostring(lvl) or "?")
+    if free then info = info .. "  •  " .. free .. " training points free" end
+    local color, verdict
+    if not BCPns.FamilyCanLearn(d.ability, fam) then
+        color, verdict = GREY, "this family cannot learn " .. d.ability.name .. "."
+    elseif lvl and lvl < (d.rank.pet_level or 1) then
+        color, verdict = GREY, "needs pet level " .. (d.rank.pet_level or 1) .. " for this rank."
+    elseif d.petKnows then
+        color, verdict = TEAL, "already knows this rank."
+    elseif not d.known then
+        color, verdict = GREY, "you must learn this rank first."
+    elseif d.canTeachNow then
+        color, verdict = GOLD, "ready to teach this rank now."
+    elseif free and free < (d.rank.training_cost or 0) then
+        color, verdict = GREY, "not enough free training points (needs " .. (d.rank.training_cost or 0) .. ")."
+    else
+        color, verdict = WHITE, "eligible to learn this rank."
+    end
+    return WHITE .. info .. " — |r" .. color .. verdict .. "|r"
+end
+
+local function ShowMobList(d)
+    if not d or not d.ability then return end
+    if GameTooltip.SetScale then GameTooltip:SetScale(1) end
+    GameTooltip:Hide()
+    BuildDetailFrame()
+
+    local ability = d.ability
+    local rankNo = d.rankNo or 1
+    local total = #ability.ranks
+    local isTrainer = d.rank.trainer_cost ~= nil or ability.trainer == true
+    local entries = isTrainer and TrainerEntries() or (d.mobs or {})
+    detailTitle:SetText(ability.name .. " — Rank " .. rankNo .. " of " .. total)
+
+    if d.known then
+        local text = d.canTeachNow and "You have learned this rank — teach it to your pet now."
+            or "You have learned this rank — you can teach it to an eligible pet."
+        detailStatus:SetText(GOLD .. text .. "|r")
+    else
+        local text = "You have not learned this rank yet."
+        if d.petKnows then text = text .. " Your pet already knows it." end
+        detailStatus:SetText(GREY .. text .. "|r")
+    end
+
+    local meta = "Requires pet level " .. (d.rank.pet_level or 1) .. "+  •  " ..
+        (d.rank.training_cost or 0) .. " training points"
+    if not isTrainer and #entries > 0 then
+        meta = meta .. "  •  " .. #entries .. " source beast" .. (#entries == 1 and "" or "s")
+    end
+    detailMeta:SetText(meta)
+    detailPet:SetText(PetReadinessLine(d))
+
+    -- Full rank progression for this ability, current rank highlighted.
+    local petKnown = BCPns.PetKnownRanks and BCPns.PetKnownRanks() or {}
+    local learned = 0
+    for _, r in ipairs(ability.ranks) do
+        if BCPns.IsKnown(r.spell_id) then learned = learned + 1 end
+    end
+    detailRankHeading:SetText("Rank progression — you have learned " .. learned .. " of " .. total .. " ranks.")
+    for i, r in ipairs(ability.ranks) do
+        local row = detailRankRows[i]
+        if not row then
+            row = MakeRankRow(detailRankBlock)
+            detailRankRows[i] = row
+        end
+        row.frame:ClearAllPoints()
+        row.frame:SetPoint("TOPLEFT", detailRankBlock, "TOPLEFT", 0, -22 - (i - 1) * 20)
+        row.frame:Show()
+        local shownNo = r.rank or i
+        local current = shownNo == rankNo
+        row.mark:SetText(current and (GOLD .. ">|r") or "")
+        row.rank:SetText((current and GOLD or WHITE) .. "Rank " .. shownNo .. "|r")
+        row.level:SetText(GREY .. "Lvl " .. (r.pet_level or 1) .. "|r")
+        row.cost:SetText(GREY .. (r.training_cost or 0) .. " pts|r")
+        row.you:SetText(BCPns.IsKnown(r.spell_id) and (GOLD .. "Yes|r") or (GREY .. "—|r"))
+        row.pet:SetText(petKnown[r.spell_id] and (TEAL .. "Yes|r") or (GREY .. "—|r"))
+    end
+    for i = total + 1, #detailRankRows do detailRankRows[i].frame:Hide() end
+    detailRankBlock:SetHeight(22 + total * 20)
+
+    if isTrainer then
+        local price = d.rank.trainer_cost
+        detailSource:SetText("Source: Pet Trainer" .. (price and (" (" .. FormatMoney(price) .. ")") or "") ..
+            ". Any of these trainers can teach it:")
+        detailHName:SetText("Pet Trainer")
+        detailHFamily:SetText("Zone")
+        detailHLevel:SetText("Coords")
+    else
+        detailSource:SetText(#entries > 1 and "Beasts that teach this rank:" or "Beast that teaches this rank:")
+        detailHName:SetText("Beast")
+        detailHFamily:SetText("Family")
+        detailHLevel:SetText("Level")
+    end
+
+    if #entries > 0 then
+        detailHeader:Show()
+        detailScroll:Show()
+    else
+        detailHeader:Hide()
+        detailScroll:Hide()
+    end
+
+    for i, e in ipairs(entries) do
+        local row = detailRows[i]
+        if not row then
+            row = MakeDetailRow(detailChild)
+            detailRows[i] = row
+        end
+        row.frame:ClearAllPoints()
+        row.frame:SetPoint("TOPLEFT", detailChild, "TOPLEFT", 0, -2 - (i - 1) * 32)
+        row.frame:Show()
+        local name = e.name or "?"
+        if e.elite then name = name .. "  " .. GOLD .. "(Elite)|r" end
+        row.name:SetText(name)
+        row.family:SetText(e.family or "")
+        if isTrainer then
+            row.level:SetText(e.level ~= "" and e.level or "?")
+        else
+            local lvl = "?"
+            if e.min and e.max and e.min ~= e.max then
+                lvl = e.min .. "-" .. e.max
+            elseif e.min then
+                lvl = tostring(e.min)
+            end
+            row.level:SetText("Lv " .. lvl)
+        end
+    end
+    for i = #entries + 1, #detailRows do
+        detailRows[i].frame:Hide()
+    end
+    detailChild:SetHeight(math.max(1, #entries * 32 + 4))
+    detailFrame:Show()
 end
 BCPns.ShowMobList = ShowMobList
+BCPns.HideDetails = function()
+    if detailFrame then detailFrame:Hide() end
+end
 
 local function BuildRows()
     local function MakeRow(parent)
@@ -393,15 +679,23 @@ local function BuildRows()
         hit:SetAllPoints(row)
         hit:SetScript("OnClick", function()
             local d = rowData[row]
-            if not markMode or not d then return end
-            local spellId = d.spell_id
-            if BCPns.IsVerified(spellId) then return end
-            BCPns.SetMarked(spellId, not BCPns.IsKnown(spellId))
-            BCPns.RefreshUI()
+            if not d then return end
+            if markMode and not d.verified then
+                local spellId = d.spell_id
+                BCPns.SetMarked(spellId, not BCPns.IsKnown(spellId))
+                BCPns.RefreshUI()
+            else
+                -- Any row opens the large details window, including trainer
+                -- ranks and single-source tame ranks.
+                ShowMobList(d)
+            end
         end)
         hit:SetScript("OnEnter", function(self)
             local d = rowData[row]
             if not d then return end
+            -- The default GameTooltip text is too small next to this window;
+            -- scale it up while our row tooltip is shown.
+            if GameTooltip.SetScale then GameTooltip:SetScale(1.4) end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(d.ability.name .. " — Rank " .. d.rankNo .. " of " .. #d.ability.ranks, 1, 0.84, 0.25)
             GameTooltip:AddLine(d.known and "You have learned this — teachable via Beast Training."
@@ -426,15 +720,25 @@ local function BuildRows()
             end
             if markMode and not d.verified then
                 GameTooltip:AddLine("Click to mark known/not known by hand.", 1, 0.85, 0.4)
+            else
+                GameTooltip:AddLine("Click for full details.", 0.3, 0.9, 0.85)
             end
             GameTooltip:Show()
         end)
-        hit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        hit:SetScript("OnLeave", function()
+            if GameTooltip.SetScale then GameTooltip:SetScale(1) end
+            GameTooltip:Hide()
+        end)
 
-        -- "+N more": clickable link that lists every source beast.
+        -- "+N more": clickable link that lists every source beast. Raise it
+        -- above the full-row hit button, which otherwise swallows the click.
         local more = CreateFrame("Button", nil, row)
         more:SetSize(104, ROW_H - 8)
         more:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        do
+            local lvl = row.GetFrameLevel and row:GetFrameLevel()
+            if type(lvl) == "number" then more:SetFrameLevel(lvl + 5) end
+        end
         local moreText = more:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         moreText:SetFont(FONT, FONT_SIZE, "")
         moreText:SetPoint("RIGHT", more, "RIGHT", -2, 0)
@@ -443,22 +747,24 @@ local function BuildRows()
             moreText:SetTextColor(1, 0.84, 0.25)
             local d = rowData[row]
             if d and d.mobs and #d.mobs > 0 then
+                if GameTooltip.SetScale then GameTooltip:SetScale(1.4) end
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(d.ability.name .. " — Rank " .. d.rankNo .. " of " .. #d.ability.ranks,
                     1, 0.84, 0.25)
-                GameTooltip:AddLine("Click to list all " .. #d.mobs .. " beasts that teach this rank.",
+                GameTooltip:AddLine("Click for details on all " .. #d.mobs .. " beasts that teach this rank.",
                     1, 1, 1, true)
                 GameTooltip:Show()
             end
         end)
         more:SetScript("OnLeave", function()
             moreText:SetTextColor(0.3, 0.9, 0.85)
+            if GameTooltip.SetScale then GameTooltip:SetScale(1) end
             GameTooltip:Hide()
         end)
         more:SetScript("OnClick", function()
             local d = rowData[row]
             if d and d.mobs and #d.mobs > 0 then
-                ShowMobList(more, d.ability.name .. " — Rank " .. d.rankNo .. " of " .. #d.ability.ranks, d.mobs)
+                ShowMobList(d)
             end
         end)
         more:Hide()
@@ -692,7 +998,10 @@ local function BuildUI()
     frame:SetScript("OnDragStart", dragStart)
     frame:SetScript("OnDragStop", dragStop)
     frame:SetFrameStrata("MEDIUM")
-    frame:SetScript("OnHide", function() CloseAllDropdowns() end)
+    frame:SetScript("OnHide", function()
+        CloseAllDropdowns()
+        if BCPns.HideDetails then BCPns.HideDetails() end
+    end)
 
     local title = frame:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
     title:SetFont("Fonts\\FRIZQT__.TTF", 22, "OUTLINE")
