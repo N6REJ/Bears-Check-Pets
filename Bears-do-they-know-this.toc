@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Bears Do They Know This?
+## Notes: Checks which Hunter pet skills you have learned (so you can teach them) against every available rank.
+## Author: Bearesquishy
+## Version: @project-version@
+## SavedVariables: BearsDoTheyKnowDB
+## DefaultState: enabled
+## IconTexture: Interface\Icons\Ability_Hunter_Pet_Wolf
+## X-Icon: Interface\Icons\Ability_Hunter_Pet_Wolf
+## Category: Hunter
+## X-Curse-Project-ID: 1868971
+
+data\Abilities.lua
+data\Families.lua
+data\NPCs.lua
+data\Trainers.lua
+core.lua
+ui.lua
+minimap.lua

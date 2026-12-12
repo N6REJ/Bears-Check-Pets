@@ -1,0 +1,21 @@
+package-as: Bears-do-they-know-this
+
+manual-changelog:
+    filename: CHANGELOG.md
+    markup-type: markdown
+
+ignore:
+    - README.md
+    - NOTICE.md
+    - .github
+    - .packager
+    - .release
+    - .gitignore
+    - .gitattributes
+    - .idea
+    - AGENTS.md
+    - sync-test.ps1
+    - stats
+
+enable-nolib-creation: no
+enable-toc-creation: no
