@@ -5,8 +5,10 @@
 The pet ability / family / source-beast / trainer databases in `data/`
 (Abilities.lua, Families.lua, NPCs.lua, Trainers.lua) are derived from
 **TrueshotLodge** by chazlander, used under the MIT License below.
-NPC map pins, tamed/sighted flags, and collector attributions were stripped
-from `NPCs.lua` because this addon does not use them.
+TrueshotLodge's packed spawn-point pins for source beasts are decoded into
+one representative spawn coordinate per beast (the recorded pin nearest the
+average of all its pins) plus a pin count. The full pin lists, tamed/sighted
+flags, and collector attributions are not redistributed.
 
 - Project: https://github.com/chazlander/TrueshotLodge
 - Website: https://trueshotlodge.com

@@ -62,6 +62,9 @@ local function SourceEntries(rank)
                     name = npc.name,
                     family = npc.family,
                     elite = npc.elite,
+                    map = npc.map,
+                    zone = npc.zone,
+                    coord = npc.coord,
                     level = level,
                     text = npc.name .. (level and (" (" .. level .. ")") or ""),
                     min = npc.min or 999,
@@ -317,35 +320,59 @@ end
 -- source beast with family, level range and elite tag.
 local detailFrame, detailTitle, detailStatus, detailMeta, detailPet, detailSource
 local detailRankHeading, detailRankBlock, detailRankRows
-local detailHeader, detailHName, detailHFamily, detailHLevel
+local detailHeader, detailHName, detailHFamily, detailHLevel, detailHWhere
 local detailScroll, detailChild, detailRows
 
 local function MakeDetailRow(parent)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(800, 32)
+    row:SetSize(880, 32)
     local name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     name:SetFont(FONT, 17, "")
     name:SetPoint("LEFT", row, "LEFT", 6, 0)
-    name:SetWidth(380)
+    name:SetWidth(300)
     name:SetJustifyH("LEFT")
     local family = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     family:SetFont(FONT, 17, "")
-    family:SetPoint("LEFT", row, "LEFT", 400, 0)
-    family:SetWidth(200)
+    family:SetPoint("LEFT", row, "LEFT", 316, 0)
+    family:SetWidth(160)
     family:SetJustifyH("LEFT")
     family:SetTextColor(0.7, 0.7, 0.7)
     local level = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     level:SetFont(FONT, 17, "")
-    level:SetPoint("RIGHT", row, "RIGHT", -8, 0)
-    level:SetWidth(180)
-    level:SetJustifyH("RIGHT")
+    level:SetPoint("LEFT", row, "LEFT", 486, 0)
+    level:SetWidth(110)
+    level:SetJustifyH("LEFT")
     level:SetTextColor(0.7, 0.7, 0.7)
-    return { frame = row, name = name, family = family, level = level }
+    local where = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    where:SetFont(FONT, 17, "")
+    where:SetPoint("LEFT", row, "LEFT", 606, 0)
+    where:SetWidth(270)
+    where:SetJustifyH("LEFT")
+    where:SetTextColor(0.72, 0.82, 0.72)
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+        local e = self.entry
+        if not e then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(e.name or "?", 1, 0.84, 0.25)
+        if e.family and e.family ~= "" then
+            GameTooltip:AddLine(e.family, 0.8, 0.8, 0.8)
+        end
+        if e.where and e.where ~= "" then
+            GameTooltip:AddLine(e.where, 0.75, 0.85, 0.75, true)
+        end
+        if e.pins and e.pins > 1 then
+            GameTooltip:AddLine("One of " .. e.pins .. " recorded spawn points", 0.62, 0.62, 0.62)
+        end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return { frame = row, name = name, family = family, level = level, where = where }
 end
 
 local function MakeRankRow(parent)
     local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(806, 20)
+    row:SetSize(880, 20)
     local function Col(x, width)
         local fs = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         fs:SetFont(FONT, 15, "")
@@ -357,17 +384,18 @@ local function MakeRankRow(parent)
     return {
         frame = row,
         mark = Col(6, 20),
-        rank = Col(30, 110),
-        level = Col(150, 110),
-        cost = Col(270, 150),
-        you = Col(430, 140),
-        pet = Col(580, 200),
+        rank = Col(30, 120),
+        level = Col(160, 120),
+        cost = Col(290, 160),
+        you = Col(460, 150),
+        pet = Col(620, 240),
     }
 end
 
 local function BuildDetailFrame()
     if detailFrame then return end
-    detailFrame = Boxed(UIParent, 860, 700)
+    detailFrame = Boxed(UIParent, 940, 700)
+    if detailFrame.SetBackdropColor then detailFrame:SetBackdropColor(0, 0, 0, 0.97) end
     detailFrame:SetPoint("CENTER")
     detailFrame:SetFrameStrata("DIALOG")
     detailFrame:SetClampedToScreen(true)
@@ -396,26 +424,26 @@ local function BuildDetailFrame()
     detailStatus = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     detailStatus:SetFont(FONT, 18, "")
     detailStatus:SetPoint("TOPLEFT", detailTitle, "BOTTOMLEFT", 0, -12)
-    detailStatus:SetWidth(820)
+    detailStatus:SetWidth(900)
     detailStatus:SetJustifyH("LEFT")
 
     detailMeta = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     detailMeta:SetFont(FONT, 16, "")
     detailMeta:SetPoint("TOPLEFT", detailStatus, "BOTTOMLEFT", 0, -8)
-    detailMeta:SetWidth(820)
+    detailMeta:SetWidth(900)
     detailMeta:SetJustifyH("LEFT")
     detailMeta:SetTextColor(0.75, 0.75, 0.75)
 
     detailPet = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     detailPet:SetFont(FONT, 16, "")
     detailPet:SetPoint("TOPLEFT", detailMeta, "BOTTOMLEFT", 0, -8)
-    detailPet:SetWidth(820)
+    detailPet:SetWidth(900)
     detailPet:SetJustifyH("LEFT")
 
     detailSource = detailFrame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     detailSource:SetFont(FONT, 16, "")
     detailSource:SetPoint("TOPLEFT", detailPet, "BOTTOMLEFT", 0, -12)
-    detailSource:SetWidth(820)
+    detailSource:SetWidth(900)
     detailSource:SetJustifyH("LEFT")
     detailSource:SetTextColor(0.8, 0.9, 0.8)
 
@@ -426,7 +454,7 @@ local function BuildDetailFrame()
 
     detailRankBlock = CreateFrame("Frame", nil, detailFrame)
     detailRankBlock:SetPoint("TOPLEFT", detailRankHeading, "BOTTOMLEFT", 6, -6)
-    detailRankBlock:SetSize(806, 22)
+    detailRankBlock:SetSize(880, 22)
     local function RankHeader(text, x, width)
         local fs = detailRankBlock:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         fs:SetFont(FONT, 14, "OUTLINE")
@@ -436,17 +464,17 @@ local function BuildDetailFrame()
         fs:SetTextColor(1, 0.84, 0.25)
         fs:SetText(text)
     end
-    RankHeader("Rank", 30, 110)
-    RankHeader("Pet Lvl", 150, 110)
-    RankHeader("Train Cost", 270, 150)
-    RankHeader("You know", 430, 140)
-    RankHeader("Pet knows", 580, 200)
+    RankHeader("Rank", 30, 120)
+    RankHeader("Pet Lvl", 160, 120)
+    RankHeader("Train Cost", 290, 160)
+    RankHeader("You know", 460, 150)
+    RankHeader("Pet knows", 620, 240)
     detailRankRows = {}
 
     local header = CreateFrame("Frame", nil, detailFrame)
     detailHeader = header
     header:SetPoint("TOPLEFT", detailRankBlock, "BOTTOMLEFT", 6, -8)
-    header:SetSize(806, 22)
+    header:SetSize(880, 22)
     local function Header(x, width)
         local fs = header:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         fs:SetFont(FONT, 15, "OUTLINE")
@@ -456,24 +484,60 @@ local function BuildDetailFrame()
         fs:SetTextColor(1, 0.84, 0.25)
         return fs
     end
-    detailHName = Header(6, 380)
-    detailHFamily = Header(400, 200)
-    detailHLevel = header:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-    detailHLevel:SetFont(FONT, 15, "OUTLINE")
-    detailHLevel:SetPoint("RIGHT", header, "RIGHT", -8, 0)
-    detailHLevel:SetWidth(180)
-    detailHLevel:SetJustifyH("RIGHT")
-    detailHLevel:SetTextColor(1, 0.84, 0.25)
+    detailHName = Header(6, 300)
+    detailHFamily = Header(316, 160)
+    detailHLevel = Header(486, 110)
+    detailHWhere = Header(606, 270)
 
     detailScroll = CreateFrame("ScrollFrame", nil, detailFrame, "UIPanelScrollFrameTemplate")
     detailScroll:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
     detailScroll:SetPoint("BOTTOMRIGHT", detailFrame, "BOTTOMRIGHT", -30, 16)
     detailChild = CreateFrame("Frame", nil, detailScroll)
-    detailChild:SetSize(800, 10)
+    detailChild:SetSize(880, 10)
     detailScroll:SetScrollChild(detailChild)
     detailRows = {}
 
     detailFrame:Hide()
+end
+
+-- Zone and map names come from the client so they follow the player's
+-- language; the stored ids are stable across locales.
+local function MapName(mapId)
+    if mapId and C_Map and C_Map.GetMapInfo then
+        local ok, info = pcall(C_Map.GetMapInfo, mapId)
+        if ok and type(info) == "table" then
+            local name = BCPns.Plain(info.name)
+            if type(name) == "string" and name ~= "" then return name end
+        end
+    end
+end
+
+local function ZoneName(zoneId)
+    if zoneId and C_Map and C_Map.GetAreaInfo then
+        local ok, name = pcall(C_Map.GetAreaInfo, zoneId)
+        if ok then
+            name = BCPns.Plain(name)
+            if type(name) == "string" and name ~= "" then return name end
+        end
+    end
+end
+
+local function CoordText(coord)
+    if type(coord) ~= "table" then return end
+    local x, y = coord[1], coord[2]
+    if type(x) == "number" and type(y) == "number" then
+        return string.format("%.1f, %.1f", x, y)
+    end
+end
+
+-- "Elwynn Forest (38.0, 69.4)"; place alone or coords alone when data is short.
+-- The map name wins over the zone id because the decoded pins belong to the
+-- map they were recorded on (a beast can be listed in several zones).
+local function WhereText(mapId, zoneId, coord, fallback)
+    local place = MapName(mapId) or ZoneName(zoneId) or fallback
+    local spot = CoordText(coord)
+    if place and place ~= "" and spot then return place .. " (" .. spot .. ")" end
+    return (place ~= "" and place) or spot or ""
 end
 
 -- Pet trainers that can teach a trainer-taught rank, filtered to the player's
@@ -491,20 +555,22 @@ local function TrainerEntries()
     for _, t in pairs(BCPns.TameableTrainers or {}) do
         local side = type(t.side) == "string" and t.side:lower() or nil
         if not faction or not side or side == "both" or side == faction then
-            local coord = ""
             local c = t.coords and t.coords[1]
-            if c and type(c.x) == "number" and type(c.y) == "number" then
-                coord = string.format("%.1f, %.1f", c.x, c.y)
-            end
+            local coord = c and { c.x, c.y } or nil
+            local zone = ZoneName(t.zone_id) or t.zone
             list[#list + 1] = {
                 name = t.name or "?",
-                family = t.zone or "",
-                level = coord,
+                faction = side and side:sub(1, 1):upper() .. side:sub(2) or "—",
+                level = t.level_range,
+                zone = zone or "",
+                coord = coord,
+                where = WhereText(t.ui_map_id, t.zone_id, coord, t.zone),
+                sortZone = zone or "",
             }
         end
     end
     table.sort(list, function(a, b)
-        if a.family ~= b.family then return a.family < b.family end
+        if a.sortZone ~= b.sortZone then return a.sortZone < b.sortZone end
         return a.name < b.name
     end)
     return list
@@ -566,8 +632,9 @@ local function ShowMobList(d)
 
     local meta = "Requires pet level " .. (d.rank.pet_level or 1) .. "+  •  " ..
         (d.rank.training_cost or 0) .. " training points"
-    if not isTrainer and #entries > 0 then
-        meta = meta .. "  •  " .. #entries .. " source beast" .. (#entries == 1 and "" or "s")
+    if #entries > 0 then
+        local noun = isTrainer and "trainer" or "source beast"
+        meta = meta .. "  •  " .. #entries .. " " .. noun .. (#entries == 1 and "" or "s")
     end
     detailMeta:SetText(meta)
     detailPet:SetText(PetReadinessLine(d))
@@ -605,13 +672,15 @@ local function ShowMobList(d)
         detailSource:SetText("Source: Pet Trainer" .. (price and (" (" .. FormatMoney(price) .. ")") or "") ..
             ". Any of these trainers can teach it:")
         detailHName:SetText("Pet Trainer")
-        detailHFamily:SetText("Zone")
-        detailHLevel:SetText("Coords")
+        detailHFamily:SetText("Faction")
+        detailHLevel:SetText("Level")
+        detailHWhere:SetText("Zone (coords)")
     else
         detailSource:SetText(#entries > 1 and "Beasts that teach this rank:" or "Beast that teaches this rank:")
         detailHName:SetText("Beast")
         detailHFamily:SetText("Family")
         detailHLevel:SetText("Level")
+        detailHWhere:SetText("Location (coords)")
     end
 
     if #entries > 0 then
@@ -634,10 +703,12 @@ local function ShowMobList(d)
         local name = e.name or "?"
         if e.elite then name = name .. "  " .. GOLD .. "(Elite)|r" end
         row.name:SetText(name)
-        row.family:SetText(e.family or "")
         if isTrainer then
-            row.level:SetText(e.level ~= "" and e.level or "?")
+            row.family:SetText(e.faction or "")
+            row.level:SetText(e.level and ("Lv " .. tostring(e.level)) or "?")
+            row.where:SetText(e.where or "")
         else
+            row.family:SetText(e.family or "")
             local lvl = "?"
             if e.min and e.max and e.min ~= e.max then
                 lvl = e.min .. "-" .. e.max
@@ -645,7 +716,15 @@ local function ShowMobList(d)
                 lvl = tostring(e.min)
             end
             row.level:SetText("Lv " .. lvl)
+            row.where:SetText(WhereText(e.map, e.zone, e.coord))
         end
+        row.entry = {
+            name = e.name,
+            family = row.family:GetText(),
+            where = row.where:GetText(),
+            coord = e.coord,
+            pins = e.coord and e.coord[3],
+        }
     end
     for i = #entries + 1, #detailRows do
         detailRows[i].frame:Hide()
