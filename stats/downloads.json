@@ -3,30 +3,30 @@
   "owner": "N6REJ",
   "repo": "Bears-Check-Pets",
   "visibility": "public",
-  "generatedAt": "2026-12-13T18:55:42.425Z",
+  "generatedAt": "2026-12-14T20:33:04.612Z",
   "stats": {
-    "total": 0,
-    "day": 0,
+    "total": 25,
+    "day": 25,
     "week": 0,
-    "month": 0,
-    "year": 0
+    "month": 25,
+    "year": 25
   },
   "partial": {
     "day": false,
-    "week": true,
+    "week": false,
     "month": true,
     "year": true
   },
   "periods": {
     "day": {
-      "start": "2026-12-13",
-      "end": "2026-12-13",
-      "label": "2026-12-13"
+      "start": "2026-12-14",
+      "end": "2026-12-14",
+      "label": "2026-12-14"
     },
     "week": {
-      "start": "2026-12-07",
-      "end": "2026-12-13",
-      "label": "2026-W50"
+      "start": "2026-12-14",
+      "end": "2026-12-20",
+      "label": "2026-W51"
     },
     "month": {
       "start": "2026-12-01",
@@ -41,12 +41,13 @@
   },
   "snapshots": {
     "windowDays": 365,
-    "count": 2,
+    "count": 3,
     "firstDate": "2026-12-12",
-    "lastDate": "2026-12-13",
+    "lastDate": "2026-12-14",
     "series": {
       "2026-12-12": 0,
-      "2026-12-13": 0
+      "2026-12-13": 0,
+      "2026-12-14": 25
     }
   },
   "profile": {
