@@ -59,6 +59,7 @@ local function SourceEntries(rank)
                     level = string.format("lv %d", npc.min)
                 end
                 entries[#entries + 1] = {
+                    id = id,
                     name = npc.name,
                     family = npc.family,
                     elite = npc.elite,
@@ -367,6 +368,42 @@ local function MakeDetailRow(parent)
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    name:SetTextColor(0.3, 0.9, 0.85)
+    local nameHit = CreateFrame("Button", nil, row)
+    nameHit:SetPoint("LEFT", row, "LEFT", 6, 0)
+    nameHit:SetSize(300, 32)
+    nameHit:SetScript("OnEnter", function()
+        name:SetTextColor(1, 0.84, 0.25)
+        local onEnter = row:GetScript("OnEnter")
+        if onEnter then onEnter(row) end
+    end)
+    nameHit:SetScript("OnLeave", function()
+        name:SetTextColor(0.3, 0.9, 0.85)
+        GameTooltip:Hide()
+    end)
+    nameHit:SetScript("OnClick", function()
+        local e = row.entry
+        if e and e.id then BCPns.ShowMobModel(e.id, e.name) end
+    end)
+    where:SetTextColor(0.3, 0.9, 0.85)
+    local whereHit = CreateFrame("Button", nil, row)
+    whereHit:SetPoint("LEFT", row, "LEFT", 606, 0)
+    whereHit:SetSize(270, 32)
+    whereHit:SetScript("OnEnter", function()
+        where:SetTextColor(1, 0.84, 0.25)
+        local onEnter = row:GetScript("OnEnter")
+        if onEnter then onEnter(row) end
+    end)
+    whereHit:SetScript("OnLeave", function()
+        where:SetTextColor(0.3, 0.9, 0.85)
+        GameTooltip:Hide()
+    end)
+    whereHit:SetScript("OnClick", function()
+        local e = row.entry
+        if e and e.map and e.coord then
+            BCPns.ShowMapAt(e.map, e.coord[1], e.coord[2], e.name)
+        end
+    end)
     return { frame = row, name = name, family = family, level = level, where = where }
 end
 
@@ -718,10 +755,12 @@ local function ShowMobList(d)
             row.level:SetText("Lv " .. lvl)
             row.where:SetText(WhereText(e.map, e.zone, e.coord))
         end
-        row.entry = {
+        row.frame.entry = {
+            id = e.id,
             name = e.name,
             family = row.family:GetText(),
             where = row.where:GetText(),
+            map = e.map,
             coord = e.coord,
             pins = e.coord and e.coord[3],
         }

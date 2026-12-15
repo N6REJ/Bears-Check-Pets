@@ -15,7 +15,12 @@
 data\Abilities.lua
 data\Families.lua
 data\NPCs.lua
+data\DisplayIDs.lua
+data\MobImages.lua
 data\Trainers.lua
 core.lua
+mobmodel.lua
+BearsCheckPetsMapPin.xml
+mapview.lua
 ui.lua
 minimap.lua

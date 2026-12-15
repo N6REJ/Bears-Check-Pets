@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Clicking a beast's location and coordinates in the details window opens the built-in world map on that spot with a teal pin (pins are placed through the world map's own pin system, like HandyNotes, so they stay put when the map changes; a **Zoom out** button steps up to the parent map and moves the pin to match; hover the pin for the coordinates; click it to get a box with the coords selected, ready for Ctrl+C). Uses the game's own map, no other addon required.
+- Clicking a beast's name in the details window opens a popup with its 3D model (rendered from the NPC ID, no image files). Drag inside the model to rotate it; the popup is dark, titled with the beast name, and has a Close button.
 - Source column: when several beasts teach a rank, ", +N more" is now a clickable teal **+N more v** link that opens a separate details window; status column widened to fit.
 - Details window expanded: your pet's readiness for the rank (family, level, free training points, verdict), the full rank progression of the ability with which ranks you and your pet know, source beasts with family/level/elite, or pet trainer locations (zone + coordinates) for trainer-taught ranks. Clicking any row opens it, and the hover tooltip is scaled up for readability.
 - Details window is now nearly opaque (97% black) and wider (940×700), with a fourth **Location** column: source beasts show their zone/map and a representative spawn coordinate decoded from TrueshotLodge's map pins (hover a row to see how many pins it represents), and pet trainers show faction, level, and zone/coordinates.
