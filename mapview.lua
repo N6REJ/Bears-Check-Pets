@@ -14,6 +14,7 @@ local copyFrame
 local zoomButton
 local driver
 local hideHooked
+local originalWorldMapStrata
 local waited = 0
 
 -- WoW addons cannot write to the clipboard, so the text is pre-selected in a
@@ -105,10 +106,6 @@ function BearsCheckPetsMapPinMixin:OnClick(button)
     end
 end
 
-function BearsCheckPetsMapPinMixin:OnMouseUp(button)
-    self:OnClick(button)
-end
-
 local function HookMapHide()
     if hideHooked or not WorldMapFrame then return end
     WorldMapFrame:HookScript("OnHide", function()
@@ -116,6 +113,10 @@ local function HookMapHide()
         lastPin = nil
         if zoomButton then zoomButton:Hide() end
         if copyFrame then copyFrame:Hide() end
+        if originalWorldMapStrata and WorldMapFrame.SetFrameStrata then
+            WorldMapFrame:SetFrameStrata(originalWorldMapStrata)
+            originalWorldMapStrata = nil
+        end
     end)
     hideHooked = true
 end
@@ -126,12 +127,8 @@ local function SetupProvider()
         and MapCanvasDataProviderMixin and MapCanvasPinMixin) then
         return false
     end
-    if WorldMapFrame.AddPinTemplate then
-        WorldMapFrame:AddPinTemplate(PIN_TEMPLATE, "Frame")
-    elseif WorldMapFrame.pinTemplateTypes then
-        WorldMapFrame.pinTemplateTypes[PIN_TEMPLATE] = "Frame"
-    else
-        return false
+    if WorldMapFrame.SetPinTemplateType then
+        WorldMapFrame:SetPinTemplateType(PIN_TEMPLATE, "Button")
     end
     provider = CreateFromMixins(MapCanvasDataProviderMixin)
     function provider:RemoveAllData()
@@ -161,16 +158,14 @@ local function SetupProvider()
             self:RefreshAllData()
             return
         end
-        -- Keep the pin aligned when the player zooms between zone, continent,
-        -- and parent maps. Drop it if the point cannot be represented there.
+        -- Keep the pin aligned on related maps; retain the target while the
+        -- canvas is still changing maps or the current map cannot show it.
         local x, y = ConvertPos(target.mapId, target.dx, target.dy, actual)
         if x then
             target.shownMap = actual
             target.x, target.y = x, y
             self:RefreshAllData()
         else
-            target = nil
-            if zoomButton then zoomButton:Hide() end
             self:RemoveAllData()
         end
     end
@@ -232,9 +227,6 @@ driver:SetScript("OnUpdate", function(self, elapsed)
         if x then
             target.shownMap = actual
             target.x, target.y = x, y
-        else
-            target = nil
-            if zoomButton then zoomButton:Hide() end
         end
     end
     if provider then provider:RefreshAllData() end
@@ -283,6 +275,10 @@ function BCP.ShowMapAt(mapId, x, y, name)
         return
     end
     if not zoomButton then BuildZoomButton() end
+    if WorldMapFrame.GetFrameStrata and WorldMapFrame.SetFrameStrata then
+        originalWorldMapStrata = originalWorldMapStrata or WorldMapFrame:GetFrameStrata()
+        WorldMapFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+    end
     target = { mapId = mapId, shownMap = mapId, x = x, y = y, dx = x, dy = y, name = name }
     ShowUIPanel(WorldMapFrame)
     SetMap(mapId)
