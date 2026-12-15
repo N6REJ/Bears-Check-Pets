@@ -401,6 +401,7 @@ local function MakeDetailRow(parent)
     whereHit:SetScript("OnClick", function()
         local e = row.entry
         if e and e.map and e.coord then
+            BCPns.HideDetails()
             BCPns.ShowMapAt(e.map, e.coord[1], e.coord[2], e.name)
         end
     end)

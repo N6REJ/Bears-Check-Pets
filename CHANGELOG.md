@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed map pins by registering the pin template and its mouse handlers; clicking a location now brings the map forward without the details window covering it.
 - Clicking a beast's location and coordinates in the details window opens the built-in world map on that spot with a teal pin (pins are placed through the world map's own pin system, like HandyNotes, so they stay put when the map changes; a **Zoom out** button steps up to the parent map and moves the pin to match; hover the pin for the coordinates; click it to get a box with the coords selected, ready for Ctrl+C). Uses the game's own map, no other addon required.
 - Clicking a beast's name in the details window opens a popup with its 3D model (rendered from the NPC ID, no image files). Drag inside the model to rotate it; the popup is dark, titled with the beast name, and has a Close button.
 - Source column: when several beasts teach a rank, ", +N more" is now a clickable teal **+N more v** link that opens a separate details window; status column widened to fit.

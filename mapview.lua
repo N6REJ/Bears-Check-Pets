@@ -61,15 +61,16 @@ function BearsCheckPetsMapPinMixin:OnLoad()
     self:SetHitRectInsets(-4, -4, -4, -4) -- keep the small diamond easy to click
     if self.SetMouseClickEnabled then self:SetMouseClickEnabled(true) end
     if self.SetMouseMotionEnabled then self:SetMouseMotionEnabled(true) end
-    if self.backing then self.backing:SetRotation(math.pi / 4) end
-    if self.center then self.center:SetRotation(math.pi / 4) end
 end
 
 -- Blizzard's scale callback calls straight into the pin's owning map. Ignore
 -- the callback only when the pool has already cleared that ownership.
 function BearsCheckPetsMapPinMixin:OnCanvasScaleChanged()
     local map = self:GetMap()
-    if map and map.GetGlobalPinScale then MapCanvasPinMixin.OnCanvasScaleChanged(self) end
+    local onCanvasScaleChanged = MapCanvasPinMixin.OnCanvasScaleChanged
+    if map and map.GetGlobalPinScale and onCanvasScaleChanged then
+        onCanvasScaleChanged(self)
+    end
 end
 
 function BearsCheckPetsMapPinMixin:OnAcquired(t)
@@ -104,6 +105,10 @@ function BearsCheckPetsMapPinMixin:OnClick(button)
     end
 end
 
+function BearsCheckPetsMapPinMixin:OnMouseUp(button)
+    self:OnClick(button)
+end
+
 local function HookMapHide()
     if hideHooked or not WorldMapFrame then return end
     WorldMapFrame:HookScript("OnHide", function()
@@ -117,7 +122,15 @@ end
 
 local function SetupProvider()
     if provider then return true end
-    if not (WorldMapFrame and WorldMapFrame.AddDataProvider and MapCanvasDataProviderMixin and MapCanvasPinMixin) then
+    if not (WorldMapFrame and WorldMapFrame.AddDataProvider
+        and MapCanvasDataProviderMixin and MapCanvasPinMixin) then
+        return false
+    end
+    if WorldMapFrame.AddPinTemplate then
+        WorldMapFrame:AddPinTemplate(PIN_TEMPLATE, "Frame")
+    elseif WorldMapFrame.pinTemplateTypes then
+        WorldMapFrame.pinTemplateTypes[PIN_TEMPLATE] = "Frame"
+    else
         return false
     end
     provider = CreateFromMixins(MapCanvasDataProviderMixin)
@@ -264,19 +277,20 @@ function BCP.ShowMapAt(mapId, x, y, name)
         print("|cffffd200Bears Check Pets:|r the world map is not available.")
         return
     end
-    if not SetupProvider() then
-        print("|cffffd200Bears Check Pets:|r this client does not support map pins.")
+    if type(x) ~= "number" or type(y) ~= "number" or not mapId then
+        target = nil
+        if zoomButton then zoomButton:Hide() end
         return
     end
     if not zoomButton then BuildZoomButton() end
-    if type(x) ~= "number" or type(y) ~= "number" or not mapId then
-        target = nil
-        zoomButton:Hide()
-        return
-    end
     target = { mapId = mapId, shownMap = mapId, x = x, y = y, dx = x, dy = y, name = name }
     ShowUIPanel(WorldMapFrame)
     SetMap(mapId)
+    if not SetupProvider() then
+        print("|cffffd200Bears Check Pets:|r this client does not support map pins.")
+        zoomButton:Hide()
+        return
+    end
     RequestRefresh()
     zoomButton:Show()
 end

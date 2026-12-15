@@ -2,14 +2,15 @@
 	<Frame name="BearsCheckPetsMapPinTemplate" hidden="true" enableMouse="true" mixin="BearsCheckPetsMapPinMixin" virtual="true">
 		<Size x="12" y="12"/>
 		<Layers>
-			<Layer level="ARTWORK">
-				<Texture parentKey="backing" setAllPoints="true">
-					<Color r="0.3" g="0.9" b="0.85" a="1"/>
-				</Texture>
-			</Layer>
 			<Layer level="OVERLAY">
 				<Texture parentKey="texture" setAllPoints="true" file="Interface\Icons\Ability_Hunter_Pet_Wolf"/>
 			</Layer>
 		</Layers>
+		<Scripts>
+			<OnLoad method="OnLoad"/>
+			<OnEnter method="OnMouseEnter"/>
+			<OnLeave method="OnMouseLeave"/>
+			<OnMouseUp method="OnMouseUp"/>
+		</Scripts>
 	</Frame>
 </Ui>
