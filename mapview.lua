@@ -274,13 +274,19 @@ function BCP.ShowMapAt(mapId, x, y, name)
         if zoomButton then zoomButton:Hide() end
         return
     end
+    -- The details window can remain topmost in DIALOG strata. Close it before
+    -- opening and raising the world map so it cannot cover the requested spawn.
+    if BCP.HideDetails then BCP.HideDetails() end
     if not zoomButton then BuildZoomButton() end
     if WorldMapFrame.GetFrameStrata and WorldMapFrame.SetFrameStrata then
         originalWorldMapStrata = originalWorldMapStrata or WorldMapFrame:GetFrameStrata()
         WorldMapFrame:SetFrameStrata("FULLSCREEN_DIALOG")
     end
+    if WorldMapFrame.SetToplevel then WorldMapFrame:SetToplevel(true) end
+    if WorldMapFrame.SetFrameLevel then WorldMapFrame:SetFrameLevel(100) end
     target = { mapId = mapId, shownMap = mapId, x = x, y = y, dx = x, dy = y, name = name }
     ShowUIPanel(WorldMapFrame)
+    if WorldMapFrame.Raise then WorldMapFrame:Raise() end
     SetMap(mapId)
     if not SetupProvider() then
         print("|cffffd200Bears Check Pets:|r this client does not support map pins.")
