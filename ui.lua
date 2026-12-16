@@ -337,7 +337,8 @@ local detailHeader, detailHName, detailHFamily, detailHLevel, detailHSpeed, deta
 local detailScroll, detailChild, detailRows
 local detailEntries, detailIsTrainer
 local detailSortKey, detailSortAsc = "level", true
-local RenderDetailRows
+local RenderDetailRows, MakeDetailRow
+local MapName, ZoneName, CoordText, WhereText
 
 local function DetailSortVal(e, key)
     if key == "name" then return (e.name or ""):lower() end
@@ -352,7 +353,14 @@ local function DetailSortVal(e, key)
         return e.atkSpeed or 999999
     end
     if key == "where" then
-        return (e.where or ""):lower()
+        local w = e.where
+        if not w or w == "" then
+            local z = e.zone and tostring(e.zone) or ""
+            local m = e.map and tostring(e.map) or ""
+            local c = (type(e.coord) == "table" and (tostring(e.coord[1] or "") .. "," .. tostring(e.coord[2] or ""))) or ""
+            w = z .. " " .. m .. " " .. c
+        end
+        return w:lower()
     end
     return ""
 end
@@ -439,7 +447,7 @@ RenderDetailRows = function()
     detailChild:SetHeight(math.max(1, #entries * 32 + 4))
 end
 
-local function MakeDetailRow(parent)
+MakeDetailRow = function(parent)
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(880, 32)
     local name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
@@ -678,7 +686,7 @@ end
 
 -- Zone and map names come from the client so they follow the player's
 -- language; the stored ids are stable across locales.
-local function MapName(mapId)
+MapName = function(mapId)
     if mapId and C_Map and C_Map.GetMapInfo then
         local ok, info = pcall(C_Map.GetMapInfo, mapId)
         if ok and type(info) == "table" then
@@ -688,7 +696,7 @@ local function MapName(mapId)
     end
 end
 
-local function ZoneName(zoneId)
+ZoneName = function(zoneId)
     if zoneId and C_Map and C_Map.GetAreaInfo then
         local ok, name = pcall(C_Map.GetAreaInfo, zoneId)
         if ok then
@@ -698,7 +706,7 @@ local function ZoneName(zoneId)
     end
 end
 
-local function CoordText(coord)
+CoordText = function(coord)
     if type(coord) ~= "table" then return end
     local x, y = coord[1], coord[2]
     if type(x) == "number" and type(y) == "number" then
@@ -709,7 +717,7 @@ end
 -- "Elwynn Forest (38.0, 69.4)"; place alone or coords alone when data is short.
 -- The map name wins over the zone id because the decoded pins belong to the
 -- map they were recorded on (a beast can be listed in several zones).
-local function WhereText(mapId, zoneId, coord, fallback)
+WhereText = function(mapId, zoneId, coord, fallback)
     local place = MapName(mapId) or ZoneName(zoneId) or fallback
     local spot = CoordText(coord)
     if place and place ~= "" and spot then return place .. " (" .. spot .. ")" end
@@ -1049,11 +1057,14 @@ local function BuildDisplayList()
             elseif activeFilter == "family" then pass = famOk
             end
             -- Hide-known options (persistent checkboxes).
-            if pass and known then
-                if db.hideKnown then
-                    pass = false
-                elseif db.hideKnownBelow and rankNo < (highestKnown[ability] or 0) then
-                    -- Keep the best rank you know; drop the lower learned ranks.
+            if pass and db.hideKnown and known then
+                pass = false
+            end
+            -- "Hide known below current": keep the highest rank you know and hide
+            -- lower ranks (whether learned or not) for that same ability.
+            if pass and db.hideKnownBelow then
+                local best = highestKnown[ability] or 0
+                if best > 0 and rankNo < best then
                     pass = false
                 end
             end
@@ -1394,7 +1405,7 @@ local function BuildUI()
     hideKnownCB = MakeCheck(14, "Hide known",
         "Do not list ranks you have already learned.", HideKnownGet, HideKnownSet)
     hideKnownBelowCB = MakeCheck(170, "Hide known below current",
-        "When you know more than one rank of a skill, hide the lower learned ranks and keep only the highest you know.",
+        "When you know a rank of a skill, hide lower ranks and keep the highest rank you know.",
         HideBelowGet, HideBelowSet)
     BCPns.RefreshChecks = function()
         if hideKnownCB then hideKnownCB:SetChecked(HideKnownGet() and true or false) end
