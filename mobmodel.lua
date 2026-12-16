@@ -63,6 +63,11 @@ end
 
 local function BuildPopup()
     popup = CreateFrame("Frame", "BCPMobModelFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    if type(UISpecialFrames) == "table" then
+        local seen = false
+        for _, v in ipairs(UISpecialFrames) do if v == "BCPMobModelFrame" then seen = true break end end
+        if not seen then table.insert(UISpecialFrames, "BCPMobModelFrame") end
+    end
     popup:SetSize(390, 480)
     if popup.SetBackdrop then
         popup:SetBackdrop({

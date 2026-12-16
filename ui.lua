@@ -11,8 +11,8 @@ local TEAL = "|cff2fd5c5"
 local GREY = "|cff9d9d9d"
 local WHITE = "|cffffffff"
 
-local function Boxed(parent, w, h)
-    local f = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+local function Boxed(parent, w, h, name)
+    local f = CreateFrame("Frame", name, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     f:SetSize(w or 560, h or 340)
     if f.SetBackdrop then
         f:SetBackdrop({
@@ -25,6 +25,14 @@ local function Boxed(parent, w, h)
         f:SetBackdropBorderColor(0.85, 0.65, 0.15, 0.9)
     end
     return f
+end
+
+local function AddSpecialFrame(name)
+    if type(UISpecialFrames) ~= "table" then return end
+    for _, v in ipairs(UISpecialFrames) do
+        if v == name then return end
+    end
+    table.insert(UISpecialFrames, name)
 end
 
 local function SpellIcon(spellId)
@@ -58,6 +66,7 @@ local function SourceEntries(rank)
                 elseif npc.min then
                     level = string.format("lv %d", npc.min)
                 end
+                local atk = BCPns.AttackSpeeds and BCPns.AttackSpeeds[id]
                 entries[#entries + 1] = {
                     id = id,
                     name = npc.name,
@@ -67,6 +76,7 @@ local function SourceEntries(rank)
                     zone = npc.zone,
                     coord = npc.coord,
                     level = level,
+                    atkSpeed = atk,
                     text = npc.name .. (level and (" (" .. level .. ")") or ""),
                     min = npc.min or 999,
                 }
@@ -129,8 +139,10 @@ local function BuildBanner()
     if banner then return end
     banner = Boxed(UIParent, 700, 190)
     banner:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
-    banner:SetFrameStrata("HIGH")
-    banner:SetFrameLevel(50)
+    banner:SetFrameStrata("FULLSCREEN_DIALOG")
+    banner:SetFrameLevel(200)
+    if banner.SetBackdropColor then banner:SetBackdropColor(0, 0, 0, 0.96) end
+    if banner.SetBackdropBorderColor then banner:SetBackdropBorderColor(0.95, 0.75, 0.2, 1) end
     banner:EnableMouse(true)
     banner:SetScript("OnMouseDown", function() bannerPhase = "out" end)
 
@@ -321,8 +333,111 @@ end
 -- source beast with family, level range and elite tag.
 local detailFrame, detailTitle, detailStatus, detailMeta, detailPet, detailSource
 local detailRankHeading, detailRankBlock, detailRankRows
-local detailHeader, detailHName, detailHFamily, detailHLevel, detailHWhere
+local detailHeader, detailHName, detailHFamily, detailHLevel, detailHSpeed, detailHWhere
 local detailScroll, detailChild, detailRows
+local detailEntries, detailIsTrainer
+local detailSortKey, detailSortAsc = "level", true
+local RenderDetailRows
+
+local function DetailSortVal(e, key)
+    if key == "name" then return (e.name or ""):lower() end
+    if key == "family" then
+        return ((e.family or e.faction) or ""):lower()
+    end
+    if key == "level" then
+        local n = tonumber(e.min) or tonumber((tostring(e.level or "")):match("(%-?%d+)")) or 999
+        return n
+    end
+    if key == "speed" then
+        return e.atkSpeed or 999999
+    end
+    if key == "where" then
+        return (e.where or ""):lower()
+    end
+    return ""
+end
+
+local function SortDetailEntries()
+    if not detailEntries then return end
+    table.sort(detailEntries, function(a, b)
+        local av, bv = DetailSortVal(a, detailSortKey), DetailSortVal(b, detailSortKey)
+        if av == bv then
+            local an = (a.name or ""):lower()
+            local bn = (b.name or ""):lower()
+            if detailSortAsc then return an < bn end
+            return an > bn
+        end
+        if detailSortAsc then return av < bv end
+        return av > bv
+    end)
+end
+
+RenderDetailRows = function()
+    if not detailEntries then return end
+    local isTrainer = detailIsTrainer
+    local entries = detailEntries
+
+    local function Mark(h, key, label)
+        if not h or not h.text then return end
+        local suffix = ""
+        if detailSortKey == key then
+            suffix = detailSortAsc and " ^" or " v"
+        end
+        h.text:SetText(label .. suffix)
+    end
+    Mark(detailHName, "name", isTrainer and "Pet Trainer" or "Beast")
+    Mark(detailHFamily, "family", isTrainer and "Faction" or "Family")
+    Mark(detailHLevel, "level", "Level")
+    Mark(detailHSpeed, "speed", isTrainer and "" or "Atk speed")
+    Mark(detailHWhere, "where", isTrainer and "Zone (coords)" or "Location (coords)")
+
+    SortDetailEntries()
+
+    for i, e in ipairs(entries) do
+        local row = detailRows[i]
+        if not row then
+            row = MakeDetailRow(detailChild)
+            detailRows[i] = row
+        end
+        row.frame:ClearAllPoints()
+        row.frame:SetPoint("TOPLEFT", detailChild, "TOPLEFT", 0, -2 - (i - 1) * 32)
+        row.frame:Show()
+        local name = e.name or "?"
+        if e.elite then name = name .. "  " .. GOLD .. "(Elite)|r" end
+        row.name:SetText(name)
+        if isTrainer then
+            row.family:SetText(e.faction or "")
+            row.level:SetText(e.level and ("Lv " .. tostring(e.level)) or "?")
+            row.speed:SetText("")
+            row.where:SetText(e.where or "")
+        else
+            row.family:SetText(e.family or "")
+            local lvl = "?"
+            if e.min and e.max and e.min ~= e.max then
+                lvl = e.min .. "-" .. e.max
+            elseif e.min then
+                lvl = tostring(e.min)
+            end
+            row.level:SetText("Lv " .. lvl)
+            local spd = e.atkSpeed and string.format("%.2f", e.atkSpeed / 1000) or "?"
+            row.speed:SetText(spd)
+            row.where:SetText(WhereText(e.map, e.zone, e.coord))
+        end
+        row.frame.entry = {
+            id = e.id,
+            name = e.name,
+            family = row.family:GetText(),
+            where = row.where:GetText(),
+            map = e.map,
+            coord = e.coord,
+            pins = e.coord and e.coord[3],
+        }
+    end
+    for i = #entries + 1, #detailRows do
+        detailRows[i].frame:Hide()
+    end
+    detailChild:SetHeight(math.max(1, #entries * 32 + 4))
+end
 
 local function MakeDetailRow(parent)
     local row = CreateFrame("Frame", nil, parent)
@@ -341,13 +456,19 @@ local function MakeDetailRow(parent)
     local level = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     level:SetFont(FONT, 17, "")
     level:SetPoint("LEFT", row, "LEFT", 486, 0)
-    level:SetWidth(110)
+    level:SetWidth(90)
     level:SetJustifyH("LEFT")
     level:SetTextColor(0.7, 0.7, 0.7)
+    local speed = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    speed:SetFont(FONT, 17, "")
+    speed:SetPoint("LEFT", row, "LEFT", 586, 0)
+    speed:SetWidth(70)
+    speed:SetJustifyH("LEFT")
+    speed:SetTextColor(0.9, 0.85, 0.65)
     local where = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
     where:SetFont(FONT, 17, "")
-    where:SetPoint("LEFT", row, "LEFT", 606, 0)
-    where:SetWidth(270)
+    where:SetPoint("LEFT", row, "LEFT", 666, 0)
+    where:SetWidth(240)
     where:SetJustifyH("LEFT")
     where:SetTextColor(0.72, 0.82, 0.72)
     row:EnableMouse(true)
@@ -387,8 +508,8 @@ local function MakeDetailRow(parent)
     end)
     where:SetTextColor(0.3, 0.9, 0.85)
     local whereHit = CreateFrame("Button", nil, row)
-    whereHit:SetPoint("LEFT", row, "LEFT", 606, 0)
-    whereHit:SetSize(270, 32)
+    whereHit:SetPoint("LEFT", row, "LEFT", 666, 0)
+    whereHit:SetSize(240, 32)
     whereHit:SetScript("OnEnter", function()
         where:SetTextColor(1, 0.84, 0.25)
         local onEnter = row:GetScript("OnEnter")
@@ -404,7 +525,7 @@ local function MakeDetailRow(parent)
             BCPns.ShowMapAt(e.map, e.coord[1], e.coord[2], e.name)
         end
     end)
-    return { frame = row, name = name, family = family, level = level, where = where }
+    return { frame = row, name = name, family = family, level = level, speed = speed, where = where }
 end
 
 local function MakeRankRow(parent)
@@ -431,8 +552,9 @@ end
 
 local function BuildDetailFrame()
     if detailFrame then return end
-    detailFrame = Boxed(UIParent, 940, 700)
-    if detailFrame.SetBackdropColor then detailFrame:SetBackdropColor(0, 0, 0, 0.97) end
+    detailFrame = Boxed(UIParent, 940, 700, "BearsCheckPetsDetailFrame")
+    AddSpecialFrame("BearsCheckPetsDetailFrame")
+    if detailFrame.SetBackdropColor then detailFrame:SetBackdropColor(0, 0, 0, 0.99) end
     detailFrame:SetPoint("CENTER")
     detailFrame:SetFrameStrata("DIALOG")
     detailFrame:SetClampedToScreen(true)
@@ -512,19 +634,36 @@ local function BuildDetailFrame()
     detailHeader = header
     header:SetPoint("TOPLEFT", detailRankBlock, "BOTTOMLEFT", 6, -8)
     header:SetSize(880, 22)
-    local function Header(x, width)
-        local fs = header:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    local function Header(x, width, key)
+        local btn = CreateFrame("Button", nil, header)
+        btn:SetPoint("LEFT", header, "LEFT", x, 0)
+        btn:SetSize(width, 22)
+        local fs = btn:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         fs:SetFont(FONT, 15, "OUTLINE")
-        fs:SetPoint("LEFT", header, "LEFT", x, 0)
-        fs:SetWidth(width)
+        fs:SetAllPoints(btn)
         fs:SetJustifyH("LEFT")
         fs:SetTextColor(1, 0.84, 0.25)
-        return fs
+        btn.text = fs
+        if key then
+            btn:SetScript("OnClick", function()
+                if detailSortKey == key then
+                    detailSortAsc = not detailSortAsc
+                else
+                    detailSortKey = key
+                    detailSortAsc = (key == "name" or key == "family" or key == "where")
+                end
+                RenderDetailRows()
+            end)
+            btn:SetScript("OnEnter", function() fs:SetTextColor(0.3, 0.9, 0.85) end)
+            btn:SetScript("OnLeave", function() fs:SetTextColor(1, 0.84, 0.25) end)
+        end
+        return btn
     end
-    detailHName = Header(6, 300)
-    detailHFamily = Header(316, 160)
-    detailHLevel = Header(486, 110)
-    detailHWhere = Header(606, 270)
+    detailHName = Header(6, 300, "name")
+    detailHFamily = Header(316, 160, "family")
+    detailHLevel = Header(486, 90, "level")
+    detailHSpeed = Header(586, 70, "speed")
+    detailHWhere = Header(666, 240, "where")
 
     detailScroll = CreateFrame("ScrollFrame", nil, detailFrame, "UIPanelScrollFrameTemplate")
     detailScroll:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, -2)
@@ -600,6 +739,7 @@ local function TrainerEntries()
                 faction = side and side:sub(1, 1):upper() .. side:sub(2) or "—",
                 level = t.level_range,
                 zone = zone or "",
+                map = t.ui_map_id,
                 coord = coord,
                 where = WhereText(t.ui_map_id, t.zone_id, coord, t.zone),
                 sortZone = zone or "",
@@ -711,14 +851,22 @@ local function ShowMobList(d)
         detailHName:SetText("Pet Trainer")
         detailHFamily:SetText("Faction")
         detailHLevel:SetText("Level")
+        detailHSpeed:SetText("")
         detailHWhere:SetText("Zone (coords)")
     else
         detailSource:SetText(#entries > 1 and "Beasts that teach this rank:" or "Beast that teaches this rank:")
         detailHName:SetText("Beast")
         detailHFamily:SetText("Family")
         detailHLevel:SetText("Level")
+        detailHSpeed:SetText("Atk speed")
         detailHWhere:SetText("Location (coords)")
     end
+
+    detailEntries = entries
+    detailIsTrainer = isTrainer
+    -- default sort: level asc for beasts, name asc for trainers
+    detailSortKey = isTrainer and "name" or "level"
+    detailSortAsc = true
 
     if #entries > 0 then
         detailHeader:Show()
@@ -728,47 +876,7 @@ local function ShowMobList(d)
         detailScroll:Hide()
     end
 
-    for i, e in ipairs(entries) do
-        local row = detailRows[i]
-        if not row then
-            row = MakeDetailRow(detailChild)
-            detailRows[i] = row
-        end
-        row.frame:ClearAllPoints()
-        row.frame:SetPoint("TOPLEFT", detailChild, "TOPLEFT", 0, -2 - (i - 1) * 32)
-        row.frame:Show()
-        local name = e.name or "?"
-        if e.elite then name = name .. "  " .. GOLD .. "(Elite)|r" end
-        row.name:SetText(name)
-        if isTrainer then
-            row.family:SetText(e.faction or "")
-            row.level:SetText(e.level and ("Lv " .. tostring(e.level)) or "?")
-            row.where:SetText(e.where or "")
-        else
-            row.family:SetText(e.family or "")
-            local lvl = "?"
-            if e.min and e.max and e.min ~= e.max then
-                lvl = e.min .. "-" .. e.max
-            elseif e.min then
-                lvl = tostring(e.min)
-            end
-            row.level:SetText("Lv " .. lvl)
-            row.where:SetText(WhereText(e.map, e.zone, e.coord))
-        end
-        row.frame.entry = {
-            id = e.id,
-            name = e.name,
-            family = row.family:GetText(),
-            where = row.where:GetText(),
-            map = e.map,
-            coord = e.coord,
-            pins = e.coord and e.coord[3],
-        }
-    end
-    for i = #entries + 1, #detailRows do
-        detailRows[i].frame:Hide()
-    end
-    detailChild:SetHeight(math.max(1, #entries * 32 + 4))
+    RenderDetailRows()
     detailFrame:Show()
 end
 BCPns.ShowMobList = ShowMobList
@@ -961,16 +1069,43 @@ local function BuildDisplayList()
                 if want and not BCPns.FamilyCanLearn(ability, want) then pass = false end
             end
             if pass and query then
-                -- Match ability name, "name rank N", families, and source beasts,
-                -- so queries like "bite", "rank 4", "wolf" or a beast name all hit.
+                -- Match ability name, "name rank N", families, source beasts,
+                -- and locations/zones (e.g. "teldrassil", "dun morogh").
                 local hay = ability.name:lower() .. " rank " .. rankNo .. " " ..
                     ability.name:lower() .. rankNo .. " " ..
                     table.concat(ability.learned_by or {}, " "):lower()
                 if ability.trainer then hay = hay .. " trainer" end
                 if not hay:find(query, 1, true) then
                     pass = false
-                    for _, n in ipairs(SourceBeastNames(rank)) do
-                        if n:lower():find(query, 1, true) then pass = true; break end
+                    for _, id in ipairs(rank.tame_npc or {}) do
+                        local npc = BCPns.NPCs and BCPns.NPCs[id]
+                        if npc then
+                            local n = BCPns.Plain(npc.name)
+                            if type(n) == "string" and n:lower():find(query, 1, true) then
+                                pass = true
+                                break
+                            end
+                            local z = ZoneName(npc.zone) or (type(npc.zone) == "string" and npc.zone) or ""
+                            local where = WhereText(npc.map, npc.zone, npc.coord)
+                            local loc = (tostring(z) .. " " .. tostring(where)):lower()
+                            if loc:find(query, 1, true) then
+                                pass = true
+                                break
+                            end
+                        end
+                    end
+                    if not pass and (ability.trainer == true or rank.trainer_cost ~= nil) then
+                        for _, t in pairs(BCPns.Trainers or {}) do
+                            local z = ZoneName(t.zone_id) or t.zone or ""
+                            local c = t.coords and t.coords[1]
+                            local coord = c and { c.x, c.y } or nil
+                            local where = WhereText(t.ui_map_id, t.zone_id, coord, t.zone)
+                            local loc = (tostring(z) .. " " .. tostring(where) .. " " .. tostring(t.name or "")):lower()
+                            if loc:find(query, 1, true) then
+                                pass = true
+                                break
+                            end
+                        end
                     end
                 end
             end
@@ -1103,7 +1238,8 @@ BCPns.ResetWindowPos = ResetWindowPos
 
 local function BuildUI()
     if frame then return end
-    frame = Boxed(UIParent, 900, 710)
+    frame = Boxed(UIParent, 900, 710, "BearsCheckPetsFrame")
+    AddSpecialFrame("BearsCheckPetsFrame")
     frame:SetPoint("CENTER")
     frame:SetMovable(true)
     frame:EnableMouse(true)

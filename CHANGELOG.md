@@ -1,6 +1,14 @@
 # Changelog
 
 ## Unreleased
+- Main window search now also matches source location/zone text (e.g. `teldrassil`, `dun morogh`) for tame sources and trainer sources.
+- Details window: darker/less transparent background, and source columns (Beast/Family/Level/Atk speed/Location) are now clickable to sort (toggle asc/desc).
+- Escape now closes the main window, details window, and model popup (registered as UISpecialFrames).
+- Made the "YOU LEARNED A NEW PET SKILL" banner darker and raised it to a higher strata/level so it stands out over other UI.
+- Fixed clicking pet trainer location/coords in the details window not opening the world map (trainer rows were missing the map id).
+- Added an **Atk speed** column to the beast details page (next to Level), showing melee base attack speed in seconds. Values come from the Petopia Forever attack speed list (https://www.wow-petopia.com/forever/attackspeed.php), with cmangos classic-db `creature_template.MeleeBaseAttackTime` (Classic 1.12.1) as fallback for IDs not listed by Petopia; beasts with no matching record show `?`.
+- Corrected the Vicious Night Web Spider (1555) map coordinate in Tirisfal Glades to 87.2, 49.4 (Wowhead).
+- Corrected zone IDs for 27 NPC entries whose map and zone fields disagreed, so the displayed zone name matches the map/coordinate location.
 - Fixed map stacking by closing the details window and raising the built-in world map to the fullscreen-dialog layer before displaying a spawn pin.
 - Clicking a beast's location and coordinates in the details window opens the built-in world map on that spot with a teal pin (pins are placed through the world map's own pin system, like HandyNotes, so they stay put when the map changes; a **Zoom out** button steps up to the parent map and moves the pin to match; hover the pin for the coordinates; click it to get a box with the coords selected, ready for Ctrl+C). Uses the game's own map, no other addon required.
 - Clicking a beast's name in the details window opens a popup with its 3D model (rendered from the NPC ID, no image files). Drag inside the model to rotate it; the popup is dark, titled with the beast name, and has a Close button.

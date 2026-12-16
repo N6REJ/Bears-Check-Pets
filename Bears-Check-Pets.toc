@@ -17,6 +17,7 @@ data\Families.lua
 data\NPCs.lua
 data\DisplayIDs.lua
 data\MobImages.lua
+data\AttackSpeeds.lua
 data\Trainers.lua
 core.lua
 mobmodel.lua
