@@ -40,11 +40,11 @@ Charts are generated on the first run. Customize them freely; only the data tabl
 
 | Metric | Value |
 |---|---|
-| Total | 40 |
-| Day | 0 (partial) |
-| Week | 15 |
-| Month | 40 (partial) |
-| Year | 40 (partial) |
+| Total | 47 |
+| Day | 7 |
+| Week | 22 |
+| Month | 47 (partial) |
+| Year | 47 (partial) |
 
 | Field | Value |
 |---|---|
@@ -53,9 +53,9 @@ Charts are generated on the first run. Customize them freely; only the data tabl
 | Update mode | daily |
 | Period | week `2026-W51`, month `Dec 2026`, year `2026` |
 | Window | 365 days |
-| Snapshots | 4 |
-| Partial | day, month, year |
-| Generated at | `2026-12-16T15:10:49.241Z` |
+| Snapshots | 5 |
+| Partial | month, year |
+| Generated at | `2026-12-17T10:50:42.643Z` |
 
 Source data: [`stats/downloads.json`](https://raw.githubusercontent.com/N6REJ/Bears-Check-Pets/main/stats/downloads.json)
 
