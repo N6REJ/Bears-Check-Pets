@@ -19,7 +19,7 @@
   </defs>
   <rect class="bg" x="0" y="0" width="1000" height="360" rx="16" />
   <text class="title" x="64" y="34">N6REJ/Bears-Check-Pets downloads</text>
-  <text class="sub" x="64" y="352">Generated 2026-12-23</text>
+  <text class="sub" x="64" y="352">Generated 2026-12-24</text>
   <line x1="64" y1="52.00" x2="976" y2="52.00" class="grid"/>
   <text x="56" y="56.00" text-anchor="end" class="axis">25</text>
   <line x1="64" y1="94.00" x2="976" y2="94.00" class="grid"/>
@@ -34,15 +34,16 @@
   <text x="56" y="266.00" text-anchor="end" class="axis">4</text>
   <line x1="64" y1="304.00" x2="976" y2="304.00" class="grid"/>
   <text x="56" y="308.00" text-anchor="end" class="axis">0</text>
-  <path d="M 64.00 304 L 64.00 304.00 L 155.20 304.00 L 246.40 52.00 L 337.60 304.00 L 428.80 233.44 L 520.00 304.00 L 611.20 273.76 L 702.40 283.84 L 793.60 273.76 L 884.80 273.76 L 976.00 273.76 L 976.00 304 Z" fill="url(#fill-daily-black)"/>
-  <polyline class="line" points="64.00,304.00 155.20,304.00 246.40,52.00 337.60,304.00 428.80,233.44 520.00,304.00 611.20,273.76 702.40,283.84 793.60,273.76 884.80,273.76 976.00,273.76"/>
+  <path d="M 64.00 304 L 64.00 304.00 L 146.91 304.00 L 229.82 52.00 L 312.73 304.00 L 395.64 233.44 L 478.55 304.00 L 561.45 273.76 L 644.36 283.84 L 727.27 273.76 L 810.18 273.76 L 893.09 273.76 L 976.00 273.76 L 976.00 304 Z" fill="url(#fill-daily-black)"/>
+  <polyline class="line" points="64.00,304.00 146.91,304.00 229.82,52.00 312.73,304.00 395.64,233.44 478.55,304.00 561.45,273.76 644.36,283.84 727.27,273.76 810.18,273.76 893.09,273.76 976.00,273.76"/>
   <circle class="dot" cx="976.00" cy="273.76" r="4.5"/>
   
   <text class="axis" x="64.00" y="336" text-anchor="start">2026-12-12</text>
-  <text class="axis" x="246.40" y="336" text-anchor="middle">2026-12-14</text>
-  <text class="axis" x="428.80" y="336" text-anchor="middle">2026-12-17</text>
-  <text class="axis" x="611.20" y="336" text-anchor="middle">2026-12-19</text>
-  <text class="axis" x="793.60" y="336" text-anchor="middle">2026-12-21</text>
-  <text class="axis" x="976.00" y="336" text-anchor="end">2026-12-23</text>
+  <text class="axis" x="229.82" y="336" text-anchor="middle">2026-12-14</text>
+  <text class="axis" x="395.64" y="336" text-anchor="middle">2026-12-17</text>
+  <text class="axis" x="561.45" y="336" text-anchor="middle">2026-12-19</text>
+  <text class="axis" x="727.27" y="336" text-anchor="middle">2026-12-21</text>
+  <text class="axis" x="893.09" y="336" text-anchor="middle">2026-12-23</text>
+  <text class="axis" x="976.00" y="336" text-anchor="end">2026-12-24</text>
   <text class="latest" x="976" y="34" text-anchor="end">Latest day: 3</text>
 </svg>
