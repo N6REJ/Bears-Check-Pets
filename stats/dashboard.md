@@ -40,22 +40,22 @@ Charts are generated on the first run. Customize them freely; only the data tabl
 
 | Metric | Value |
 |---|---|
-| Total | 77 |
-| Day | 4 |
-| Week | 22 |
-| Month | 77 (partial) |
-| Year | 77 (partial) |
+| Total | 79 |
+| Day | 2 |
+| Week | 0 |
+| Month | 79 (partial) |
+| Year | 79 (partial) |
 
 | Field | Value |
 |---|---|
 | Repository | `N6REJ/Bears-Check-Pets` |
 | CurseForge mod id | `1868971` |
 | Update mode | daily |
-| Period | week `2026-W52`, month `Dec 2026`, year `2026` |
+| Period | week `2026-W53`, month `Dec 2026`, year `2026` |
 | Window | 365 days |
-| Snapshots | 15 |
+| Snapshots | 16 |
 | Partial | month, year |
-| Generated at | `2026-12-27T10:59:48.394Z` |
+| Generated at | `2026-12-28T12:52:57.260Z` |
 
 Source data: [`stats/downloads.json`](https://raw.githubusercontent.com/N6REJ/Bears-Check-Pets/main/stats/downloads.json)
 
