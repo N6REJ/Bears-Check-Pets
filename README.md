@@ -51,3 +51,9 @@ Learning a pet rank gives *your Hunter* a spell of their own. The addon checks e
 ## License
 
 MIT License — see `LICENSE`. Third-party data notices: `NOTICE.md`.
+
+## Support
+
+If you enjoy this addon, you can support development with a donation:
+
+[![Donate with PayPal](https://img.shields.io/badge/Donate-PayPal-blue?logo=paypal)](https://www.paypal.me/BearLeeAble)
