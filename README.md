@@ -6,7 +6,7 @@
 [![GitHub release](https://img.shields.io/github/release/N6REJ/Bears-Check-Pets.svg)](https://GitHub.com/N6REJ/Bears-Check-Pets/releases/)
 
 ![Supports](https://img.shields.io/badge/Supports-Forever-0B68D7)
-![1.60.1](https://img.shields.io/badge/Ready_for-1.60.1-darkgreen)
+![Ready for](https://img.shields.io/badge/Ready_for-Forever-darkgreen)
 [![curse](https://img.shields.io/badge/Curseforge_Project_ID:-1868971-purple)](https://www.curseforge.com/wow/addons/bears-check-pets)
 
 Checks which Hunter pet skills **you** have learned against every available rank in WoW: Forever (interface 16001) — so you always know what you can teach your pet, and what you still need to go tame to learn.
