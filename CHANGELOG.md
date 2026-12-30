@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2026.12.30
 - Fixed details-window sort/render crashes introduced by sortable columns (forward-declare row/render helpers used before definition).
 - Fixed **Hide known below current** so it hides lower ranks of an ability when you know a higher rank (even if the lower rank wasn't marked learned).
 - Main window search now also matches source location/zone text (e.g. `teldrassil`, `dun morogh`) for tame sources and trainer sources.
