@@ -1,6 +1,13 @@
 # Bears Check Pets
 
-[![WoW Version](https://img.shields.io/badge/WoW-Forever-darkgreen)](https://worldofwarcraft.blizzard.com/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT) [![GitHub](https://img.shields.io/badge/GitHub-Source-blue?logo=github)](https://github.com/N6REJ/Bears-Check-Pets)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+![Size](https://img.shields.io/github/repo-size/N6REJ/Bears-Check-Pets)
+[![Build Curse Release](https://github.com/N6REJ/Bears-Check-Pets/actions/workflows/release.yml/badge.svg)](https://github.com/N6REJ/Bears-Check-Pets/actions/workflows/release.yml)
+[![GitHub release](https://img.shields.io/github/release/N6REJ/Bears-Check-Pets.svg)](https://GitHub.com/N6REJ/Bears-Check-Pets/releases/)
+
+![Supports](https://img.shields.io/badge/Supports-Forever-0B68D7)
+![1.60.1](https://img.shields.io/badge/Ready_for-1.60.1-darkgreen)
+[![curse](https://img.shields.io/badge/Curseforge_Project_ID:-1868971-purple)](https://www.curseforge.com/wow/addons/bears-check-pets)
 
 Checks which Hunter pet skills **you** have learned against every available rank in WoW: Forever (interface 16001) — so you always know what you can teach your pet, and what you still need to go tame to learn.
 
