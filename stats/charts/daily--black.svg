@@ -19,7 +19,7 @@
   </defs>
   <rect class="bg" x="0" y="0" width="1000" height="360" rx="16" />
   <text class="title" x="64" y="34">N6REJ/Bears-Check-Pets downloads</text>
-  <text class="sub" x="64" y="352">Generated 2027-01-01</text>
+  <text class="sub" x="64" y="352">Generated 2027-01-02</text>
   <line x1="64" y1="52.00" x2="976" y2="52.00" class="grid"/>
   <text x="56" y="56.00" text-anchor="end" class="axis">25</text>
   <line x1="64" y1="94.00" x2="976" y2="94.00" class="grid"/>
@@ -34,17 +34,15 @@
   <text x="56" y="266.00" text-anchor="end" class="axis">4</text>
   <line x1="64" y1="304.00" x2="976" y2="304.00" class="grid"/>
   <text x="56" y="308.00" text-anchor="end" class="axis">0</text>
-  <path d="M 64.00 304 L 64.00 304.00 L 112.00 304.00 L 160.00 52.00 L 208.00 304.00 L 256.00 233.44 L 304.00 304.00 L 352.00 273.76 L 400.00 283.84 L 448.00 273.76 L 496.00 273.76 L 544.00 273.76 L 592.00 273.76 L 640.00 263.68 L 688.00 253.60 L 736.00 263.68 L 784.00 283.84 L 832.00 283.84 L 880.00 293.92 L 928.00 82.24 L 976.00 273.76 L 976.00 304 Z" fill="url(#fill-daily-black)"/>
-  <polyline class="line" points="64.00,304.00 112.00,304.00 160.00,52.00 208.00,304.00 256.00,233.44 304.00,304.00 352.00,273.76 400.00,283.84 448.00,273.76 496.00,273.76 544.00,273.76 592.00,273.76 640.00,263.68 688.00,253.60 736.00,263.68 784.00,283.84 832.00,283.84 880.00,293.92 928.00,82.24 976.00,273.76"/>
-  <circle class="dot" cx="976.00" cy="273.76" r="4.5"/>
+  <path d="M 64.00 304 L 64.00 304.00 L 109.60 304.00 L 155.20 52.00 L 200.80 304.00 L 246.40 233.44 L 292.00 304.00 L 337.60 273.76 L 383.20 283.84 L 428.80 273.76 L 474.40 273.76 L 520.00 273.76 L 565.60 273.76 L 611.20 263.68 L 656.80 253.60 L 702.40 263.68 L 748.00 283.84 L 793.60 283.84 L 839.20 293.92 L 884.80 82.24 L 930.40 273.76 L 976.00 263.68 L 976.00 304 Z" fill="url(#fill-daily-black)"/>
+  <polyline class="line" points="64.00,304.00 109.60,304.00 155.20,52.00 200.80,304.00 246.40,233.44 292.00,304.00 337.60,273.76 383.20,283.84 428.80,273.76 474.40,273.76 520.00,273.76 565.60,273.76 611.20,263.68 656.80,253.60 702.40,263.68 748.00,283.84 793.60,283.84 839.20,293.92 884.80,82.24 930.40,273.76 976.00,263.68"/>
+  <circle class="dot" cx="976.00" cy="263.68" r="4.5"/>
   
   <text class="axis" x="64.00" y="336" text-anchor="start">2026-12-12</text>
-  <text class="axis" x="208.00" y="336" text-anchor="middle">2026-12-16</text>
-  <text class="axis" x="352.00" y="336" text-anchor="middle">2026-12-19</text>
-  <text class="axis" x="496.00" y="336" text-anchor="middle">2026-12-22</text>
-  <text class="axis" x="640.00" y="336" text-anchor="middle">2026-12-25</text>
-  <text class="axis" x="784.00" y="336" text-anchor="middle">2026-12-28</text>
-  <text class="axis" x="928.00" y="336" text-anchor="middle">2026-12-31</text>
-  <text class="axis" x="976.00" y="336" text-anchor="end">2027-01-01</text>
-  <text class="latest" x="976" y="34" text-anchor="end">Latest day: 3</text>
+  <text class="axis" x="246.40" y="336" text-anchor="middle">2026-12-17</text>
+  <text class="axis" x="428.80" y="336" text-anchor="middle">2026-12-21</text>
+  <text class="axis" x="611.20" y="336" text-anchor="middle">2026-12-25</text>
+  <text class="axis" x="793.60" y="336" text-anchor="middle">2026-12-29</text>
+  <text class="axis" x="976.00" y="336" text-anchor="end">2027-01-02</text>
+  <text class="latest" x="976" y="34" text-anchor="end">Latest day: 4</text>
 </svg>
